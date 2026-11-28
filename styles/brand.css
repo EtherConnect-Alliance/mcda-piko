@@ -1,0 +1,150 @@
+/* ---------------------------------------------------------------------------
+ * MCDA brand layer
+ *
+ * BoardUI's accent ramp is designed to be re-tinted by a customer project:
+ * every interactive surface (primary button gradient, focus ring, selection,
+ * links) reads `--color-accent-*`. We remap it to a grass-green ramp so the
+ * site reads as a Minecraft community without hard-coding colors anywhere in
+ * components.
+ *
+ * Primary buttons need white text on the gradient start, so the mid ramp is
+ * shifted darker than Tailwind's green-500; hover still lightens (accent-400).
+ * -------------------------------------------------------------------------- */
+
+/* A plain :root override (rather than a second @theme block) guarantees the
+ * re-tint survives the Tailwind/Turbopack import order: utilities resolve
+ * --color-accent-* at runtime, so these values win. 
+:root {
+  --color-accent-50: var(--color-green-50);
+  --color-accent-100: var(--color-green-100);
+  --color-accent-200: var(--color-green-200);
+  --color-accent-300: var(--color-green-300);
+  --color-accent-400: var(--color-green-600);
+  --color-accent-500: var(--color-green-700);
+  --color-accent-600: var(--color-green-800);
+  --color-accent-700: var(--color-green-900);
+  --color-accent-800: var(--color-green-950);
+  --color-accent-900: var(--color-green-950);
+  --color-accent-950: var(--color-green-950);
+
+  --gradient-button-primary-default: linear-gradient(180deg, var(--color-green-600) 0%, var(--color-green-700) 100%);
+  --gradient-button-primary-hover: linear-gradient(180deg, var(--color-green-500) 0%, var(--color-green-600) 100%);
+  --gradient-button-primary-active: linear-gradient(180deg, var(--color-green-700) 0%, var(--color-green-800) 100%);
+}*/
+
+/* Faint isometric-block grid used behind the home hero. Pure CSS, token based,
+ * so it flips with the theme instead of shipping a background image. */
+.mcda-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-border-button-default) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-border-button-default) 55%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 78%);
+}
+
+/* Long-form README / policy content. Kept here rather than a plugin so every
+ * rule uses semantic tokens and follows the theme. */
+.mcda-prose {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.mcda-prose > * + * {
+  margin-top: 0.85em;
+}
+.mcda-prose h1,
+.mcda-prose h2,
+.mcda-prose h3,
+.mcda-prose h4 {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1.6em;
+  margin-bottom: 0.6em;
+}
+.mcda-prose h1 {
+  font-size: 1.5rem;
+}
+.mcda-prose h2 {
+  font-size: 1.25rem;
+}
+.mcda-prose h3 {
+  font-size: 1.05rem;
+}
+.mcda-prose h4 {
+  font-size: 0.95rem;
+}
+.mcda-prose a {
+  color: var(--color-accent-500);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mcda-prose a:hover {
+  color: var(--color-accent-600);
+}
+.mcda-prose strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.mcda-prose ul,
+.mcda-prose ol {
+  padding-inline-start: 1.4em;
+}
+.mcda-prose ul {
+  list-style: disc;
+}
+.mcda-prose ol {
+  list-style: decimal;
+}
+.mcda-prose li + li {
+  margin-top: 0.3em;
+}
+.mcda-prose blockquote {
+  border-inline-start: 3px solid var(--color-accent-300);
+  color: var(--color-text-tertiary);
+  padding-inline-start: 1em;
+}
+.mcda-prose code {
+  background: var(--color-background-secondary-default);
+  border-radius: 0.375rem;
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8125em;
+  padding: 0.15em 0.4em;
+}
+.mcda-prose pre {
+  background: var(--color-background-secondary-default);
+  border: 1px solid var(--color-border-button-default);
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  padding: 1rem;
+}
+.mcda-prose pre code {
+  background: transparent;
+  padding: 0;
+}
+.mcda-prose hr {
+  border-color: var(--color-separator-border);
+}
+.mcda-prose table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+}
+.mcda-prose th,
+.mcda-prose td {
+  border: 1px solid var(--color-border-table);
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+}
+.mcda-prose th {
+  background: var(--color-background-secondary-default);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.mcda-prose img {
+  border-radius: 0.75rem;
+  max-width: 100%;
+}
