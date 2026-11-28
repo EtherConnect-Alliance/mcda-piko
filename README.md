@@ -36,6 +36,13 @@ pnpm dev                     # http://localhost:3000
 
 > `DATABASE_URL` 含数据库密码，只放在本机。应用运行时从不读取它。
 
+### Vercel 部署
+
+- 导入仓库时将根目录设为仓库根目录；Vercel 会自动识别 Next.js App Router，入口为 `/`，构建输出使用默认设置。
+- 在 Project Settings → Domains 添加 `www.mcda.cn`，并按 Vercel 显示的 DNS 记录完成域名验证。
+- Production 环境变量设置 `NEXT_PUBLIC_SITE_URL=https://www.mcda.cn`、`NEXT_PUBLIC_SUPABASE_URL` 和 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。不要将 `DATABASE_URL` 或管理员引导凭据添加到 Vercel。
+- 未配置 `NEXT_PUBLIC_SITE_URL` 时，生产环境默认规范地址为 `https://www.mcda.cn`，Preview 使用 Vercel 当前部署地址，本地开发使用 `http://localhost:3000`。
+
 ## Supabase 配置
 
 1. **数据库**：Project Settings → Database → Connection string → **Session pooler**，填入 `DATABASE_URL`，执行 `pnpm db:migrate`。

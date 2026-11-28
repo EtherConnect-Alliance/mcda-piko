@@ -43,3 +43,5 @@ next-env.d.ts
 # local artifacts (screenshots, e2e output)
 /.artifacts/
 
+
+.vercel

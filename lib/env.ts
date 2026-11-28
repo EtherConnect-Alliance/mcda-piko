@@ -15,7 +15,14 @@ export function getSupabaseEnv() {
 }
 
 export function getSiteUrl() {
-  const url = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const url =
+    configuredUrl ||
+    (process.env.VERCEL_ENV === "production"
+      ? "https://www.mcda.cn"
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "http://localhost:3000");
   return url.replace(/\/+$/, "");
 }
 
