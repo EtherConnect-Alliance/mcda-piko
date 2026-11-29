@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { RiAddLine } from "@remixicon/react";
 
+import { ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Textarea } from "@/components/base/textarea/textarea";
 import { SectionTabs } from "@/components/dashboard/section-tabs";
@@ -22,11 +24,16 @@ export default async function AdminOrganizationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-title-1-semibold text-text-primary">组织管理</h1>
-        <p className="mt-1 text-body-2-regular text-text-secondary">
-          审核组织申请、查看组织状态。停用组织会使其公开页与组织项目对公众不可见。
-        </p>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-title-1-semibold text-text-primary">组织管理</h1>
+          <p className="mt-1 text-body-2-regular text-text-secondary">
+            审核组织申请、查看组织状态。停用组织会使其公开页与组织项目对公众不可见。
+          </p>
+        </div>
+        <ButtonLink href="/dashboard/admin/organizations/new" size="small" leadingIcon={RiAddLine}>
+          创建待认领组织
+        </ButtonLink>
       </div>
 
       <SectionTabs
@@ -35,6 +42,7 @@ export default async function AdminOrganizationsPage() {
           { href: "/dashboard/admin/applications", label: "开发者认证", active: false },
           { href: "/dashboard/admin/organizations", label: "组织入驻", active: true },
           { href: "/dashboard/admin/projects", label: "项目审核", active: false },
+          { href: "/dashboard/admin/claims", label: "认领审核", active: false },
         ]}
       />
 
@@ -103,11 +111,12 @@ export default async function AdminOrganizationsPage() {
                   label={ORG_STATUS_LABELS[organization.status]}
                   tone={ORG_STATUS_CHIP[organization.status]}
                 />
+                {organization.claimable ? <StatusChip label="待认领" tone="yellow" /> : null}
                 <span className="text-caption-2-regular text-text-tertiary">
                   {organization.slug}
                 </span>
               </div>
-              {organization.status === "active" || organization.status === "suspended" ? (
+              {!organization.claimable && (organization.status === "active" || organization.status === "suspended") ? (
                 <details className="mt-2">
                   <summary className="cursor-pointer list-none text-caption-1-medium text-text-secondary [&::-webkit-details-marker]:hidden">
                     {organization.status === "active" ? "停用组织" : "恢复组织"}

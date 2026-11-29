@@ -8,11 +8,13 @@ import { Avatar } from "@/components/base/avatar/avatar";
 import { Chip } from "@/components/base/badges/chip";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { ProjectCard } from "@/components/projects/project-card";
+import { ClaimPanel } from "@/components/claims/claim-panel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
 import { ORG_ROLE_LABELS, ORG_STATUS_CHIP, ORG_STATUS_LABELS } from "@/lib/constants";
 import { formatDate, initials } from "@/lib/format";
 import { getOrganizationBySlug, getOrganizationMembers, getMyOrganizations } from "@/lib/queries/organizations";
+import { hasPendingClaimApplication } from "@/lib/queries/claims";
 import { getProjectList } from "@/lib/queries/projects";
 import { excerpt } from "@/lib/text";
 
@@ -48,6 +50,10 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
         (membership.role === "founder" || membership.role === "admin"),
     );
   }
+
+  const hasPendingClaim = organization.claimable && user
+    ? await hasPendingClaimApplication("organization", organization.id, user.authId)
+    : false;
 
   return (
     <div>
@@ -128,39 +134,56 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
             )}
           </div>
 
-          <aside>
+          <aside className="space-y-4">
+            {organization.claimable ? (
+              <ClaimPanel
+                displayType="organization"
+                targetType="organization"
+                targetId={organization.id}
+                targetName={organization.name}
+                detailPath={`/organizations/${organization.slug}`}
+                isLoggedIn={Boolean(user)}
+                hasPendingApplication={hasPendingClaim}
+              />
+            ) : null}
             <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
               <h2 className="flex items-center gap-2 text-title-3-semibold text-text-primary">
                 <RiTeamLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
                 成员
               </h2>
-              <ul className="mt-4 space-y-3">
-                {members.map((member) => (
-                  <li key={`${member.role}-${member.profile?.handle ?? "unknown"}`} className="flex items-center gap-3">
-                    <Avatar
-                      size="md"
-                      src={member.profile?.avatar_url ?? undefined}
-                      initials={initials(member.profile?.display_name ?? "成员")}
-                      alt={member.profile?.display_name ?? "成员"}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-body-medium text-text-primary">
-                        {member.profile?.handle ? (
-                          <Link href={`/members/${member.profile.handle}`} className="hover:text-accent-500">
-                            {member.profile.display_name}
-                          </Link>
-                        ) : (
-                          "已停用成员"
-                        )}
-                      </p>
-                      <p className="truncate text-caption-2-regular text-text-tertiary">
-                        {member.profile?.handle ? `@${member.profile.handle}` : "—"}
-                      </p>
-                    </div>
-                    <StatusChip label={ORG_ROLE_LABELS[member.role]} tone={member.role === "founder" ? "purple" : member.role === "admin" ? "blue" : "neutral"} />
-                  </li>
-                ))}
-              </ul>
+              {members.length > 0 ? (
+                <ul className="mt-4 space-y-3">
+                  {members.map((member) => (
+                    <li key={`${member.role}-${member.profile?.handle ?? "unknown"}`} className="flex items-center gap-3">
+                      <Avatar
+                        size="md"
+                        src={member.profile?.avatar_url ?? undefined}
+                        initials={initials(member.profile?.display_name ?? "成员")}
+                        alt={member.profile?.display_name ?? "成员"}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-body-medium text-text-primary">
+                          {member.profile?.handle ? (
+                            <Link href={`/members/${member.profile.handle}`} className="hover:text-accent-500">
+                              {member.profile.display_name}
+                            </Link>
+                          ) : (
+                            "已停用成员"
+                          )}
+                        </p>
+                        <p className="truncate text-caption-2-regular text-text-tertiary">
+                          {member.profile?.handle ? `@${member.profile.handle}` : "—"}
+                        </p>
+                      </div>
+                      <StatusChip label={ORG_ROLE_LABELS[member.role]} tone={member.role === "founder" ? "purple" : member.role === "admin" ? "blue" : "neutral"} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-body-2-regular text-text-tertiary">
+                  组织尚未认领，暂无成员。
+                </p>
+              )}
             </div>
           </aside>
         </div>

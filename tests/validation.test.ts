@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseListQuery } from "@/lib/api/params.ts";
-import { completeProfileSchema, projectCreateSchema, registerSchema } from "@/lib/validation.ts";
+import { claimApplicationSchema, completeProfileSchema, projectCreateSchema, registerSchema } from "@/lib/validation.ts";
 
 test("parseListQuery applies defaults", () => {
   const result = parseListQuery(new URL("https://mcda.test/api/v1/projects"));
@@ -80,4 +80,31 @@ test("complete profile requires an avatar and a valid public ID", () => {
   assert.equal(completeProfileSchema.safeParse(base).success, true);
   assert.equal(completeProfileSchema.safeParse({ ...base, avatarUrl: "" }).success, false);
   assert.equal(completeProfileSchema.safeParse({ ...base, handle: "invalid id" }).success, false);
+});
+
+test("claim application requires proof and a GitHub personal profile", () => {
+  const base = {
+    targetType: "project",
+    targetId: "4b5ee46f-0a63-4f0f-b19a-f49333a06a65",
+    proof: "我是该项目的主要维护者，可以验证仓库提交记录与官方发布渠道。",
+    githubUrl: "https://github.com/example-user",
+  };
+  assert.equal(claimApplicationSchema.safeParse(base).success, true);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, githubUrl: `${base.githubUrl}/` }).success, true);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, proof: "太短" }).success, false);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, proof: "" }).success, false);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, githubUrl: "" }).success, false);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, githubUrl: `${base.githubUrl}/repository` }).success, false);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, githubUrl: "https://github.com.evil.test/example" }).success, false);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, githubUrl: `${base.githubUrl}?tab=repositories` }).success, false);
+  assert.equal(claimApplicationSchema.safeParse({ ...base, targetId: "not-a-uuid" }).success, false);
+});
+
+test("claim target type and project owner modes stay explicit", () => {
+  assert.equal(claimApplicationSchema.shape.targetType.safeParse("organization").success, true);
+  assert.equal(claimApplicationSchema.shape.targetType.safeParse("unknown").success, false);
+  assert.equal(projectCreateSchema.shape.ownerKind.safeParse("user").success, true);
+  assert.equal(projectCreateSchema.shape.ownerKind.safeParse("organization").success, true);
+  assert.equal(projectCreateSchema.shape.organizationId.safeParse("").success, true);
+  assert.equal(projectCreateSchema.shape.organizationId.safeParse("not-a-uuid").success, false);
 });

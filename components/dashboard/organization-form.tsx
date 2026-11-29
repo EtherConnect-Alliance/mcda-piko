@@ -8,6 +8,7 @@ import { Textarea } from "@/components/base/textarea/textarea";
 import { FormMessage } from "@/components/auth/form-message";
 import { ImageField } from "@/components/forms/image-field";
 import { createOrganizationAction, updateOrganizationAction } from "@/lib/actions/organizations";
+import { createUnclaimedOrganizationAction } from "@/lib/actions/claims";
 import type { OrganizationRow } from "@/lib/types";
 
 function Fields({
@@ -95,8 +96,11 @@ function Fields({
   );
 }
 
-export function CreateOrganizationForm() {
-  const [state, formAction, pending] = useActionState(createOrganizationAction, undefined);
+export function CreateOrganizationForm({ unclaimed = false }: { unclaimed?: boolean }) {
+  const [state, formAction, pending] = useActionState(
+    unclaimed ? createUnclaimedOrganizationAction : createOrganizationAction,
+    undefined,
+  );
   const errors = state && !state.ok ? state.fieldErrors : undefined;
 
   return (
@@ -104,11 +108,13 @@ export function CreateOrganizationForm() {
       <Fields errors={errors} />
       <FormMessage state={state} toastSuccess />
       <p className="text-caption-2-regular text-text-tertiary">
-        提交后组织处于「待审核」状态，管理员审核通过后公开。创始人可以编辑资料并邀请其他开发者。
+        {unclaimed
+          ? "组织创建后立即公开并显示为待认领，不绑定当前管理员账户。用户提交认领材料后，需由管理员审核。"
+          : "提交后组织处于「待审核」状态，管理员审核通过后公开。创始人可以编辑资料并邀请其他开发者。"}
       </p>
       <div>
         <Button type="submit" disabled={pending}>
-          {pending ? "提交中…" : "提交组织申请"}
+          {pending ? "提交中…" : unclaimed ? "创建待认领组织" : "提交组织申请"}
         </Button>
       </div>
     </form>

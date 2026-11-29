@@ -5,6 +5,7 @@ export type OrgStatus = "pending" | "active" | "rejected" | "suspended";
 export type OpenSourceStatus = "full" | "partial" | "closed";
 export type PostStatus = "draft" | "published";
 export type ApplicationStatus = "pending" | "approved" | "rejected";
+export type ClaimTargetType = "project" | "organization";
 export type InvitationStatus = "pending" | "accepted" | "declined" | "revoked" | "expired";
 export type ProjectDetailVisibility = "public" | "owner" | "admin";
 
@@ -38,6 +39,21 @@ export interface DeveloperApplicationRow {
   created_at: string;
 }
 
+export interface ClaimApplicationRow {
+  id: string;
+  target_type: ClaimTargetType;
+  project_id: string | null;
+  organization_id: string | null;
+  applicant_id: string;
+  proof: string;
+  github_url: string;
+  status: ApplicationStatus;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
 export interface OrganizationRow {
   id: string;
   slug: string;
@@ -52,7 +68,8 @@ export interface OrganizationRow {
   review_note: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
-  founder_id: string;
+  founder_id: string | null;
+  claimable: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -105,6 +122,7 @@ export interface ProjectRow {
   type_key: string;
   owner_user_id: string | null;
   owner_organization_id: string | null;
+  claimable: boolean;
   created_by: string;
   icon_url: string | null;
   cover_url: string | null;
@@ -186,7 +204,7 @@ export interface ProjectJoined extends ProjectRow {
     | "sort"
   > | null;
   owner_user: PublicProfile | null;
-  owner_org: PublicOrganization | null;
+  owner_org: (PublicOrganization & Pick<OrganizationRow, "id" | "claimable">) | null;
 }
 
 export interface OrganizationWithCounts extends OrganizationRow {

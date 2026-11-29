@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { RiFilter3Line } from "@remixicon/react";
+import { RiAddLine, RiFilter3Line } from "@remixicon/react";
 
-import { Button } from "@/components/base/buttons/button";
+import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { AdminProjectsTable } from "@/components/dashboard/admin-projects-table";
 import { SectionTabs } from "@/components/dashboard/section-tabs";
@@ -36,11 +36,16 @@ export default async function AdminProjectsPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-title-1-semibold text-text-primary">项目审核</h1>
-        <p className="mt-1 text-body-2-regular text-text-secondary">
-          查看全部项目（含隐藏、下架、屏蔽），调整状态并记录原因。状态变更会写入审计记录。
-        </p>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-title-1-semibold text-text-primary">项目审核</h1>
+          <p className="mt-1 text-body-2-regular text-text-secondary">
+            查看全部项目（含隐藏、下架、屏蔽），调整状态并记录原因。状态变更会写入审计记录。
+          </p>
+        </div>
+        <ButtonLink href="/dashboard/admin/projects/new" size="small" leadingIcon={RiAddLine}>
+          创建待认领项目
+        </ButtonLink>
       </div>
 
       <SectionTabs
@@ -49,6 +54,7 @@ export default async function AdminProjectsPage({
           { href: "/dashboard/admin/applications", label: "开发者认证", active: false },
           { href: "/dashboard/admin/organizations", label: "组织入驻", active: false },
           { href: "/dashboard/admin/projects", label: "项目审核", active: true },
+          { href: "/dashboard/admin/claims", label: "认领审核", active: false },
         ]}
       />
 

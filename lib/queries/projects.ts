@@ -11,7 +11,7 @@ export const PROJECT_SELECT = `
   type:project_types(key,label),
   status:project_statuses(key,label,tone,list_visible,detail_visibility,owner_settable,sort),
   owner_user:profiles!owner_user_id(handle,display_name,avatar_url,bio,role),
-  owner_org:organizations!owner_organization_id(slug,name,short_name,icon_url)
+  owner_org:organizations!owner_organization_id(id,slug,name,short_name,icon_url,claimable)
 `;
 
 // Supabase embeds a to-one relation as an object, but the untyped client types

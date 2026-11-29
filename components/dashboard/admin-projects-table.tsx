@@ -57,14 +57,19 @@ export function AdminProjectsTable({
               </div>
             </TableCell>
             <TableCell>
-              {project.owner_org?.name ?? project.owner_user?.display_name ?? "未知"}
+              {project.owner_org?.name ?? project.owner_user?.display_name ?? "待认领"}
             </TableCell>
             <TableCell>
-              {project.status ? (
-                <StatusChip label={project.status.label} tone={project.status.tone} />
-              ) : (
-                <Chip variant="caption" color="neutral">{project.status_key}</Chip>
-              )}
+              <div className="flex flex-wrap gap-1.5">
+                {project.status ? (
+                  <StatusChip label={project.status.label} tone={project.status.tone} />
+                ) : (
+                  <Chip variant="caption" color="neutral">{project.status_key}</Chip>
+                )}
+                {project.claimable || project.owner_org?.claimable ? (
+                  <StatusChip label="待认领" tone="yellow" />
+                ) : null}
+              </div>
             </TableCell>
             <TableCell>{formatDateTime(project.updated_at)}</TableCell>
             <TableCell>

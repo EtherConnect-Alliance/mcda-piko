@@ -34,6 +34,7 @@ export default async function AdminApplicationsPage() {
           { href: "/dashboard/admin/applications", label: "开发者认证", active: true },
           { href: "/dashboard/admin/organizations", label: "组织入驻", active: false },
           { href: "/dashboard/admin/projects", label: "项目审核", active: false },
+          { href: "/dashboard/admin/claims", label: "认领审核", active: false },
         ]}
       />
 

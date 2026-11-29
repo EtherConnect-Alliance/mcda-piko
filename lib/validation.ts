@@ -76,6 +76,24 @@ export const developerApplicationSchema = z.object({
   portfolio: optionalUrl.optional().default(""),
 });
 
+export const claimApplicationSchema = z.object({
+  targetType: z.enum(["project", "organization"]),
+  targetId: z.string().uuid("认领目标无效"),
+  proof: z
+    .string()
+    .trim()
+    .min(20, "请至少用 20 个字说明你与该项目或组织的关系及认领依据")
+    .max(2000, "证明信息最多 2000 个字符"),
+  githubUrl: z
+    .string()
+    .trim()
+    .max(100, "GitHub 个人主页链接过长")
+    .regex(
+      /^https:\/\/github\.com\/[a-z0-9][a-z0-9-]{0,38}\/?$/i,
+      "请输入 GitHub 个人主页，例如 https://github.com/username",
+    ),
+});
+
 export const organizationSchema = z.object({
   name: z.string().trim().min(2, "组织名称至少 2 个字符").max(60),
   slug: z
