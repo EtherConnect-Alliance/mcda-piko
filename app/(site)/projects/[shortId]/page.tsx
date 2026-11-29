@@ -8,11 +8,13 @@ import { Chip } from "@/components/base/badges/chip";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { Carousel, CarouselItem } from "@/components/base/carousel/carousel";
 import { StatusChip } from "@/components/ui/status-chip";
+import { ClaimPanel } from "@/components/claims/claim-panel";
 import { ProjectReadme } from "@/components/projects/project-readme";
 import { OPEN_SOURCE_CHIP, OPEN_SOURCE_LABELS } from "@/lib/constants";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
 import { formatDateTime, initials } from "@/lib/format";
 import { getMyOrganizations } from "@/lib/queries/organizations";
+import { hasPendingClaimApplication } from "@/lib/queries/claims";
 import { getProjectByShortId } from "@/lib/queries/projects";
 import { excerpt } from "@/lib/text";
 
@@ -60,8 +62,22 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
     }
   }
 
+  const claimTargetType = project.claimable
+    ? "project"
+    : project.owner_org?.claimable
+      ? "organization"
+      : null;
+  const claimTargetId = claimTargetType === "project"
+    ? project.id
+    : claimTargetType === "organization"
+      ? (project.owner_org?.id ?? null)
+      : null;
+  const hasPendingClaim = user && claimTargetType && claimTargetId
+    ? await hasPendingClaimApplication(claimTargetType, claimTargetId, user.authId)
+    : false;
+
   const statusKey = project.status?.key ?? "normal";
-  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "未知开发者";
+  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "待认领";
   const ownerHref = project.owner_org
     ? `/organizations/${project.owner_org.slug}`
     : project.owner_user
@@ -107,15 +123,22 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
                   </Chip>
                 </div>
                 <p className="mt-2 text-caption-1-regular text-text-tertiary">
-                  由{" "}
-                  {ownerHref ? (
-                    <Link href={ownerHref} className="text-accent-500 hover:underline">
-                      {ownerName}
-                    </Link>
+                  {project.claimable ? (
+                    "尚未绑定维护者"
                   ) : (
-                    ownerName
+                    <>
+                      由{" "}
+                      {ownerHref ? (
+                        <Link href={ownerHref} className="text-accent-500 hover:underline">
+                          {ownerName}
+                        </Link>
+                      ) : (
+                        ownerName
+                      )}{" "}
+                      发布
+                    </>
                   )}{" "}
-                  发布 · 更新于 {formatDateTime(project.updated_at)}
+                  · 更新于 {formatDateTime(project.updated_at)}
                 </p>
               </div>
 
@@ -189,6 +212,19 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
           </div>
 
           <aside className="space-y-4">
+            {claimTargetType && claimTargetId ? (
+              <ClaimPanel
+                displayType="project"
+                targetType={claimTargetType}
+                targetId={claimTargetId}
+                targetName={claimTargetType === "organization" ? (project.owner_org?.name ?? "待认领组织") : project.name}
+                detailPath={`/projects/${project.short_id}`}
+                isLoggedIn={Boolean(user)}
+                hasPendingApplication={hasPendingClaim}
+                boundOrganizationName={!project.claimable ? project.owner_org?.name : undefined}
+                boundOrganizationHref={!project.claimable && project.owner_org ? `/organizations/${project.owner_org.slug}` : undefined}
+              />
+            ) : null}
             <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
               <h2 className="text-title-3-semibold text-text-primary">维护者</h2>
               <div className="mt-3 flex items-center gap-3">
@@ -210,12 +246,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
                     )}
                   </p>
                   <p className="text-caption-2-regular text-text-tertiary">
-                    {project.owner_org ? "组织项目" : "个人项目"}
+                    {project.claimable ? "尚未绑定账户" : project.owner_org ? "组织项目" : "个人项目"}
                   </p>
                 </div>
               </div>
               <p className="mt-3 text-caption-2-regular leading-relaxed text-text-tertiary">
-                项目由维护者独立运营，相关问题请联系作者。
+                {project.claimable
+                  ? "认领审核通过后，申请人将成为项目维护者。"
+                  : "项目由维护者独立运营，相关问题请联系作者。"}
               </p>
             </div>
             

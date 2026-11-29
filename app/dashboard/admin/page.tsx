@@ -19,6 +19,7 @@ export default async function AdminHomePage() {
   const cards = [
     { label: "待审核开发者", value: counts.pendingApplications, href: "/dashboard/admin/applications" },
     { label: "待审核组织", value: counts.pendingOrganizations, href: "/dashboard/admin/organizations" },
+    { label: "待审核认领", value: counts.pendingClaims, href: "/dashboard/admin/claims" },
     { label: "被屏蔽项目", value: counts.blockedProjects, href: "/dashboard/admin/projects" },
     { label: "注册账号", value: counts.users, href: "/dashboard/admin/users" },
   ];
@@ -32,7 +33,7 @@ export default async function AdminHomePage() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <Link
             key={card.label}

@@ -95,7 +95,11 @@ export function DashboardShell({
             label: "审核",
             icon: RiInboxUnarchiveLine,
             href: "/dashboard/admin/applications",
-            match: ["/dashboard/admin/organizations", "/dashboard/admin/projects"],
+            match: [
+              "/dashboard/admin/organizations",
+              "/dashboard/admin/projects",
+              "/dashboard/admin/claims",
+            ],
             badge: counts.pendingReviews > 0 ? counts.pendingReviews : undefined,
           },
           { key: "admin-users", label: "用户", icon: RiUser3Line, href: "/dashboard/admin/users" },

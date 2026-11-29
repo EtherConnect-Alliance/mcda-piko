@@ -12,6 +12,7 @@ import { ImageField } from "@/components/forms/image-field";
 import { MarkdownEditor } from "@/components/forms/markdown-editor";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
+import { createUnclaimedProjectAction } from "@/lib/actions/claims";
 import type { ProjectJoined, ProjectStatusRow, ProjectTypeRow } from "@/lib/types";
 
 export interface ProjectOwnerOption {
@@ -27,6 +28,7 @@ export function ProjectForm({
   organizations,
   statuses,
   defaultOrganizationId,
+  unclaimed = false,
 }: {
   mode: "create" | "edit";
   project?: ProjectJoined;
@@ -34,9 +36,14 @@ export function ProjectForm({
   organizations: ProjectOwnerOption[];
   statuses: ProjectStatusRow[];
   defaultOrganizationId?: string;
+  unclaimed?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
-    mode === "create" ? createProjectAction : updateProjectAction,
+    mode === "create"
+      ? unclaimed
+        ? createUnclaimedProjectAction
+        : createProjectAction
+      : updateProjectAction,
     undefined,
   );
   const errors = state && !state.ok ? state.fieldErrors : undefined;
@@ -45,9 +52,11 @@ export function ProjectForm({
     ? `org:${project.owner_organization_id}`
     : defaultOrganizationId
       ? `org:${defaultOrganizationId}`
-      : "user";
+      : unclaimed
+        ? "unclaimed"
+        : "user";
   const [owner, setOwner] = useState(initialOwner);
-  const isOrganization = owner !== "user";
+  const isOrganization = owner.startsWith("org:");
   const organizationId = isOrganization ? owner.slice(4) : "";
 
   const currentStatusKey = project?.status?.key ?? "normal";
@@ -62,16 +71,26 @@ export function ProjectForm({
       {mode === "create" ? (
         <section className="space-y-4 rounded-3xl border border-border-button-default bg-background-primary-default p-6">
           <div>
-            <h2 className="text-title-3-semibold text-text-primary">发布身份</h2>
+            <h2 className="text-title-3-semibold text-text-primary">
+              {unclaimed ? "项目归属" : "发布身份"}
+            </h2>
             <p className="mt-1 text-caption-1-regular text-text-tertiary">
-              选择个人或以组织身份发布。组织身份需要你是该组织的创始人或管理员，且组织已通过审核。
+              {unclaimed
+                ? "创建独立待认领项目，或绑定到一个待认领组织。组织项目需通过认领所属组织获得管理方。"
+                : "选择个人或以组织身份发布。组织身份需要你是该组织的创始人或管理员，且组织已通过审核。"}
             </p>
           </div>
-          <Select label="发布身份" selectedKey={owner} onSelectionChange={(key) => setOwner(String(key))}>
-            <SelectItem id="user">个人</SelectItem>
+          <Select
+            label={unclaimed ? "归属方式" : "发布身份"}
+            selectedKey={owner}
+            onSelectionChange={(key) => setOwner(String(key))}
+          >
+            <SelectItem id={unclaimed ? "unclaimed" : "user"}>
+              {unclaimed ? "独立待认领项目" : "个人"}
+            </SelectItem>
             {organizations.map((organization) => (
               <SelectItem key={organization.id} id={`org:${organization.id}`}>
-                {organization.name}
+                {unclaimed ? `${organization.name}（待认领组织）` : organization.name}
               </SelectItem>
             ))}
           </Select>
@@ -79,9 +98,14 @@ export function ProjectForm({
           {isOrganization ? (
             <input type="hidden" name="organizationId" value={organizationId} />
           ) : null}
+          {errors?.organizationId ? (
+            <p className="text-caption-1-regular text-text-error-primary">{errors.organizationId}</p>
+          ) : null}
           {organizations.length === 0 ? (
             <p className="text-caption-2-regular text-text-tertiary">
-              你还没有可发布的组织。可以先以个人身份发布，或创建组织。
+              {unclaimed
+                ? "暂无可绑定的待认领组织。可以先创建独立待认领项目，或先创建待认领组织。"
+                : "你还没有可发布的组织。可以先以个人身份发布，或创建组织。"}
             </p>
           ) : null}
         </section>
@@ -307,7 +331,7 @@ export function ProjectForm({
           <FormMessage state={state} toastSuccess />
           <div className="flex flex-wrap gap-2">
             <SubmitButton name="intent" value="normal" disabled={pending}>
-              {pending ? "提交中…" : "发布项目"}
+              {pending ? "提交中…" : unclaimed ? "创建待认领项目" : "发布项目"}
             </SubmitButton>
             <SubmitButton name="intent" value="hidden" variant="secondary" disabled={pending}>
               保存为未公开

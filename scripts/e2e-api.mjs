@@ -37,11 +37,15 @@ const suffix = Date.now().toString(36);
 const projectShortId = `e2e-${suffix}`;
 const hiddenShortId = `e2e-hidden-${suffix}`;
 const orgSlug = `e2e-org-${suffix}`;
+const claimOrgSlug = `e2e-claim-org-${suffix}`;
+const claimProjectShortId = `e2e-claim-${suffix}`;
+const boundProjectShortId = `e2e-bound-${suffix}`;
 const postSlug = `e2e-post-${suffix}`;
 
 const db = new pg.Client({ connectionString: databaseUrl, ssl: { rejectUnauthorized: false } });
 let dbConnected = false; let demoOrgIdValue = null;
 let createdOrgId = null;
+let createdClaimOrgId = null;
 let devUserId = null;
 let userId = null;
 
@@ -62,6 +66,28 @@ function projectPayload(ownerId, shortId, status = "normal") {
     privacy_url: "https://example.com/privacy",
     terms_url: "https://example.com/terms",
     status_key: status,
+  };
+}
+
+function unclaimedProjectPayload(shortId, organizationId = null) {
+  return {
+    p_name: `E2E 待认领项目 ${suffix}`,
+    p_short_name: "E2E",
+    p_short_id: shortId,
+    p_type_key: "utility",
+    p_open_source: "full",
+    p_license: "MIT",
+    p_website_url: "https://example.com",
+    p_docs_url: "https://example.com/docs",
+    p_copyright_text: "© 2026 E2E",
+    p_privacy_url: "https://example.com/privacy",
+    p_terms_url: "https://example.com/terms",
+    p_readme: "这是一个用于验证待认领流程与审核权限的临时项目，至少二十个字符。",
+    p_icon_url: "https://example.com/icon.png",
+    p_cover_url: "https://example.com/cover.png",
+    p_promo_images: [],
+    p_organization_id: organizationId,
+    p_status_key: "normal",
   };
 }
 
@@ -263,6 +289,236 @@ async function main() {
     await dev.client.storage.from("media").remove([path]);
     console.log("ok  storage upload + public read");
   }
+
+  // 8. unclaimed records are admin-created and publicly readable
+  let claimProjectId = null;
+  {
+    const organizationArgs = {
+      p_name: `E2E 待认领组织 ${suffix}`,
+      p_slug: claimOrgSlug,
+      p_short_name: "E2E",
+      p_description: "这是一个用于验证待认领组织与审核流程的临时组织，至少二十个字符。",
+      p_website_url: "https://example.com",
+      p_contact: "claims@example.com",
+      p_icon_url: "",
+      p_cover_url: "",
+    };
+    const deniedOrganization = await dev.client.rpc("admin_create_unclaimed_organization", organizationArgs);
+    assert.notEqual(deniedOrganization.error, null, "non-admin must not create an unclaimed organization");
+    const deniedProject = await dev.client.rpc(
+      "admin_create_unclaimed_project",
+      unclaimedProjectPayload(claimProjectShortId),
+    );
+    assert.notEqual(deniedProject.error, null, "non-admin must not create an unclaimed project");
+
+    const organization = await admin.client.rpc("admin_create_unclaimed_organization", organizationArgs);
+    assert.equal(organization.error, null, organization.error?.message);
+    createdClaimOrgId = organization.data;
+
+    const project = await admin.client.rpc(
+      "admin_create_unclaimed_project",
+      unclaimedProjectPayload(claimProjectShortId),
+    );
+    assert.equal(project.error, null, project.error?.message);
+    claimProjectId = project.data;
+
+    const boundProject = await admin.client.rpc(
+      "admin_create_unclaimed_project",
+      unclaimedProjectPayload(boundProjectShortId, createdClaimOrgId),
+    );
+    assert.equal(boundProject.error, null, boundProject.error?.message);
+    const boundRow = await admin.client
+      .from("projects")
+      .select("claimable,owner_organization_id")
+      .eq("id", boundProject.data)
+      .maybeSingle();
+    assert.equal(boundRow.data?.claimable, false);
+    assert.equal(boundRow.data?.owner_organization_id, createdClaimOrgId);
+
+    const anon = makeClient();
+    const publicOrganization = await anon
+      .from("organizations")
+      .select("id,claimable,founder_id")
+      .eq("id", createdClaimOrgId)
+      .maybeSingle();
+    assert.equal(publicOrganization.data?.claimable, true);
+    assert.equal(publicOrganization.data?.founder_id, null);
+    const publicProject = await anon
+      .from("projects")
+      .select("id,claimable,owner_user_id")
+      .eq("id", claimProjectId)
+      .maybeSingle();
+    assert.equal(publicProject.data?.claimable, true);
+    assert.equal(publicProject.data?.owner_user_id, null);
+    console.log("ok  unclaimed creation + public visibility");
+  }
+
+  // 9. claim RLS, duplicate prevention, competing reviews and atomic ownership
+  {
+    const claimInput = {
+      p_target_type: "project",
+      p_target: claimProjectId,
+      p_proof: "我是该项目的主要维护者，可以提供仓库提交记录、发布记录和官方网站验证。",
+      p_github_url: "https://github.com/example-user",
+    };
+    const anonymousClaim = await makeClient().rpc("submit_claim_application", claimInput);
+    assert.notEqual(anonymousClaim.error, null, "anonymous users must not submit claims");
+
+    const directClaim = await user.client.from("claim_applications").insert({
+      target_type: "project",
+      project_id: claimProjectId,
+      applicant_id: user.userId,
+      proof: claimInput.p_proof,
+      github_url: claimInput.p_github_url,
+    });
+    assert.notEqual(directClaim.error, null, "claim writes must use the audited RPC");
+
+    const firstClaim = await user.client.rpc("submit_claim_application", claimInput);
+    assert.equal(firstClaim.error, null, firstClaim.error?.message);
+    const duplicateClaim = await user.client.rpc("submit_claim_application", claimInput);
+    assert.equal(duplicateClaim.error?.code, "23505");
+
+    const competingClaim = await dev.client.rpc("submit_claim_application", claimInput);
+    assert.equal(competingClaim.error, null, competingClaim.error?.message);
+
+    const firstRow = await user.client
+      .from("claim_applications")
+      .select("id,applicant_id")
+      .eq("id", firstClaim.data)
+      .maybeSingle();
+    const competingRow = await dev.client
+      .from("claim_applications")
+      .select("id,applicant_id")
+      .eq("id", competingClaim.data)
+      .maybeSingle();
+    assert.equal(firstRow.data?.applicant_id, user.userId);
+    assert.equal(competingRow.data?.applicant_id, dev.userId);
+    const privateRow = await dev.client
+      .from("claim_applications")
+      .select("id")
+      .eq("id", firstClaim.data)
+      .maybeSingle();
+    assert.equal(privateRow.data, null, "applicants must not read each other's claims");
+
+    const deniedReview = await dev.client.rpc("review_claim_application", {
+      p_application: firstClaim.data,
+      p_approve: true,
+      p_note: "越权审核",
+    });
+    assert.notEqual(deniedReview.error, null);
+
+    const ownershipUpdate = await dev.client
+      .from("projects")
+      .update({ owner_user_id: dev.userId })
+      .eq("id", claimProjectId)
+      .select("id")
+      .maybeSingle();
+    assert.equal(ownershipUpdate.data, null, "applicant must not directly assign ownership");
+
+    const decisions = await Promise.all([
+      admin.client.rpc("review_claim_application", {
+        p_application: firstClaim.data,
+        p_approve: true,
+        p_note: "核验通过",
+      }),
+      admin.client.rpc("review_claim_application", {
+        p_application: competingClaim.data,
+        p_approve: true,
+        p_note: "核验通过",
+      }),
+    ]);
+    assert.equal(
+      decisions.filter((result) => !result.error).length,
+      1,
+      "only one competing application may be approved",
+    );
+
+    const reviewedClaims = await admin.client
+      .from("claim_applications")
+      .select("id,applicant_id,status")
+      .in("id", [firstClaim.data, competingClaim.data]);
+    assert.equal(reviewedClaims.error, null, reviewedClaims.error?.message);
+    const approved = reviewedClaims.data.find((claim) => claim.status === "approved");
+    const rejected = reviewedClaims.data.find((claim) => claim.status === "rejected");
+    assert.ok(approved, "one claim should be approved");
+    assert.ok(rejected, "the competing claim should be rejected");
+
+    const claimedProject = await db.query(
+      "select owner_user_id, claimable from public.projects where id = $1",
+      [claimProjectId],
+    );
+    assert.equal(claimedProject.rows[0]?.owner_user_id, approved.applicant_id);
+    assert.equal(claimedProject.rows[0]?.claimable, false);
+
+    const repeatedReview = await admin.client.rpc("review_claim_application", {
+      p_application: approved.id,
+      p_approve: true,
+      p_note: "重复审核",
+    });
+    assert.notEqual(repeatedReview.error, null, "reviewed claims are immutable");
+
+    const winner = approved.applicant_id === user.userId ? user : dev;
+    const manageable = await winner.client
+      .from("projects")
+      .update({ status_note: "claim ownership verified" })
+      .eq("id", claimProjectId)
+      .select("id")
+      .maybeSingle();
+    assert.equal(manageable.error, null, manageable.error?.message);
+    assert.equal(manageable.data?.id, claimProjectId);
+    console.log("ok  claim RLS + competing review + project ownership");
+  }
+
+  // 10. rejected organization claims can be resubmitted; approval creates founder
+  {
+    const organizationClaim = {
+      p_target_type: "organization",
+      p_target: createdClaimOrgId,
+      p_proof: "我是该组织的创始成员，可以提供组织仓库、官方网站与成员关系证明。",
+      p_github_url: "https://github.com/example-org-admin",
+    };
+    const rejectedClaim = await dev.client.rpc("submit_claim_application", organizationClaim);
+    assert.equal(rejectedClaim.error, null, rejectedClaim.error?.message);
+    const rejection = await admin.client.rpc("review_claim_application", {
+      p_application: rejectedClaim.data,
+      p_approve: false,
+      p_note: "请补充更完整的证明。",
+    });
+    assert.equal(rejection.error, null, rejection.error?.message);
+
+    const approvedClaim = await dev.client.rpc("submit_claim_application", organizationClaim);
+    assert.equal(approvedClaim.error, null, approvedClaim.error?.message);
+    assert.notEqual(approvedClaim.data, rejectedClaim.data);
+    const approval = await admin.client.rpc("review_claim_application", {
+      p_application: approvedClaim.data,
+      p_approve: true,
+      p_note: "补充材料核验通过。",
+    });
+    assert.equal(approval.error, null, approval.error?.message);
+
+    const organization = await db.query(
+      "select founder_id, claimable from public.organizations where id = $1",
+      [createdClaimOrgId],
+    );
+    assert.equal(organization.rows[0]?.founder_id, dev.userId);
+    assert.equal(organization.rows[0]?.claimable, false);
+    const founders = await db.query(
+      "select count(*)::int as count from public.organization_members where org_id = $1 and role = 'founder'",
+      [createdClaimOrgId],
+    );
+    assert.equal(founders.rows[0]?.count, 1);
+
+    const boundProject = await dev.client
+      .from("projects")
+      .update({ status_note: "organization claim ownership verified" })
+      .eq("short_id", boundProjectShortId)
+      .select("id,owner_organization_id,claimable")
+      .maybeSingle();
+    assert.equal(boundProject.error, null, boundProject.error?.message);
+    assert.equal(boundProject.data?.owner_organization_id, createdClaimOrgId);
+    assert.equal(boundProject.data?.claimable, false);
+    console.log("ok  organization claim resubmission + founder membership");
+  }
 }
 
 async function cleanup() {
@@ -271,6 +527,7 @@ async function cleanup() {
     await db.query("delete from public.posts where slug like 'e2e-post-%' or slug = $1", [postSlug]);
     await db.query("delete from public.projects where short_id like 'e2e-%'");
     if (createdOrgId) await db.query("delete from public.organizations where id = $1", [createdOrgId]);
+    if (createdClaimOrgId) await db.query("delete from public.organizations where id = $1", [createdClaimOrgId]);
     if (demoOrgIdValue && devUserId) {
       await db.query(
         "delete from public.organization_members where org_id = $1 and user_id = $2",

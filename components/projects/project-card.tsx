@@ -9,7 +9,7 @@ import { excerpt } from "@/lib/text";
 import type { ProjectJoined } from "@/lib/types";
 
 export function ProjectCard({ project }: { project: ProjectJoined }) {
-  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "未知开发者";
+  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "待认领";
   const ownerIcon = project.owner_org?.icon_url ?? project.owner_user?.avatar_url ?? null;
 
   return (

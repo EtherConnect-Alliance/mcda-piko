@@ -158,13 +158,17 @@ export async function getAdminUsers({
 
 export const getAdminCounts = cache(async () => {
   const supabase = await createSupabaseServerClient();
-  const [applications, organizations, blocked, users] = await Promise.all([
+  const [applications, organizations, claims, blocked, users] = await Promise.all([
     supabase
       .from("developer_applications")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending"),
     supabase
       .from("organizations")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending"),
+    supabase
+      .from("claim_applications")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending"),
     supabase
@@ -177,6 +181,7 @@ export const getAdminCounts = cache(async () => {
   return {
     pendingApplications: applications.count ?? 0,
     pendingOrganizations: organizations.count ?? 0,
+    pendingClaims: claims.count ?? 0,
     blockedProjects: blocked.count ?? 0,
     users: users.count ?? 0,
   };
