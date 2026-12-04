@@ -14,8 +14,8 @@ export default async function RegisterPage() {
   return (
     <AuthCard
       title="注册 MCDA"
-      description="确认邮箱后，继续设置头像、昵称与个人 ID。完成开发者认证后即可发布项目、创建组织。"
-      footer="我们不会向第三方出售你的信息。邮箱仅用于登录、确认与必要的账号通知。"
+      description="加入我们，让你的作品被更多人看见。"
+      footer="我们不会售你的信息。邮箱仅用于登录、确认与必要的账号通知。"
     >
       <RegisterForm />
     </AuthCard>

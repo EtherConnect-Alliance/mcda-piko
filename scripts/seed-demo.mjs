@@ -258,8 +258,8 @@ async function main() {
          short_id,name,short_name,type_key,owner_user_id,owner_organization_id,
          created_by,icon_url,cover_url,readme,open_source,license,
          website_url,docs_url,copyright_text,privacy_url,terms_url,status_key,
-         primary_owner_user_id,review_status
-       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+         review_status
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        on conflict do nothing`,
       [
         project.id,
@@ -280,7 +280,6 @@ async function main() {
         `${base}/privacy`,
         `${base}/terms`,
         project.status,
-        project.owner === "user" ? devId : orgUserId,
         "verified",
       ],
     );

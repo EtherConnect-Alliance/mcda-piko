@@ -75,7 +75,8 @@ const textareaStyles = sortCx({
     "relative flex w-full flex-col",
     "rounded-2lg",
     "bg-background-tertiary-default text-foreground-icon-tertiary",
-    "ring-2 ring-inset ring-transparent",
+    // Same rest edge as Input: the fill collides with the dark card surface.
+    "ring-2 ring-inset ring-border-button-default",
     "transition-[background-color,box-shadow,color] duration-[var(--input-transition-ms)] ease",
   ].join(" "),
 
@@ -171,11 +172,11 @@ export function TextareaBase({
             !isDisabled &&
             !isInvalid &&
             "ring-border-button-hover",
-          // Focus wins over hover
+          // Focus wins over hover: the system focus colour.
           isFocusWithin &&
             !isDisabled &&
             !isInvalid &&
-            "ring-border-button-active",
+            "ring-border-focus-ring",
           // Disabled
           isDisabled &&
             "bg-input-disabled-background text-input-disabled-foreground",

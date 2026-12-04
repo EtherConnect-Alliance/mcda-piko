@@ -33,8 +33,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <AuthCard
-      title="登录 MCDA"
-      description="使用注册邮箱登录。若邮箱尚未确认，请先点击确认邮件中的链接。"
+      title="登录 MCDA Console"
+      description="欢迎回来，今天宜开工。"
       footer="登录即表示你同意联盟的用户协议与隐私政策。"
     >
       {reset ? (

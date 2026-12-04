@@ -54,7 +54,6 @@ export const projectSummarySchema = z.object({
   coverUrl: z.string().nullable(),
   summary: z.string(),
   owner: ownerSchema.nullable(),
-  primaryOwner: userOwnerSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   publishedAt: z.string().nullable(),

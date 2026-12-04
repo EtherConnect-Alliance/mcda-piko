@@ -21,21 +21,11 @@ export interface ProjectOwnerOption {
   slug: string;
 }
 
-export interface ProjectOwnerAdmin {
-  id: string;
-  handle: string;
-  display_name: string;
-  avatar_url: string | null;
-}
-
 export function ProjectForm({
   mode,
   project,
   types,
   organizations,
-  organizationAdmins = {},
-  currentUserId,
-  isAdmin = false,
   statuses,
   defaultOrganizationId,
   unclaimed = false,
@@ -44,9 +34,6 @@ export function ProjectForm({
   project?: ProjectJoined;
   types: ProjectTypeRow[];
   organizations: ProjectOwnerOption[];
-  organizationAdmins?: Record<string, ProjectOwnerAdmin[]>;
-  currentUserId: string;
-  isAdmin?: boolean;
   statuses: ProjectStatusRow[];
   defaultOrganizationId?: string;
   unclaimed?: boolean;
@@ -68,36 +55,12 @@ export function ProjectForm({
       : unclaimed
         ? "unclaimed"
         : "user";
-  const initialOrgAdmins = initialOwner.startsWith("org:")
-    ? (organizationAdmins[initialOwner.slice(4)] ?? [])
-    : [];
-  const initialPrimaryOwner =
-    project?.primary_owner_user_id ??
-    (unclaimed
-      ? ""
-      : initialOrgAdmins.find((admin) => admin.id === currentUserId)?.id ??
-        initialOrgAdmins[0]?.id ??
-        currentUserId);
   const [owner, setOwner] = useState(initialOwner);
-  const [primaryOwner, setPrimaryOwner] = useState(initialPrimaryOwner);
   const isOrganization = owner.startsWith("org:");
   const organizationId = isOrganization ? owner.slice(4) : "";
-  const organizationAdminOptions = organizationAdmins[organizationId] ?? [];
 
   const selectOwner = (key: string) => {
     setOwner(key);
-    if (unclaimed) {
-      setPrimaryOwner("");
-      return;
-    }
-    if (key.startsWith("org:")) {
-      const admins = organizationAdmins[key.slice(4)] ?? [];
-      setPrimaryOwner(
-        admins.find((admin) => admin.id === currentUserId)?.id ?? admins[0]?.id ?? "",
-      );
-    } else {
-      setPrimaryOwner(currentUserId);
-    }
   };
 
   const currentStatusKey = project?.status?.key ?? "normal";
@@ -142,45 +105,6 @@ export function ProjectForm({
           {errors?.organizationId ? (
             <p className="text-caption-1-regular text-text-error-primary">{errors.organizationId}</p>
           ) : null}
-          {!unclaimed ? (
-            isOrganization ? (
-              organizationAdminOptions.length > 0 ? (
-                <div>
-                  <Select
-                    label="主拥有人"
-                    name="primaryOwnerUserId"
-                    selectedKey={primaryOwner}
-                    onSelectionChange={(key) => setPrimaryOwner(String(key))}
-                  >
-                    {organizationAdminOptions.map((admin) => (
-                      <SelectItem key={admin.id} id={admin.id}>
-                        {admin.display_name}（@{admin.handle}）
-                      </SelectItem>
-                    ))}
-                  </Select>
-                  <p className="mt-1 text-caption-2-regular text-text-tertiary">
-                    主拥有人可以单独删除该项目，请选择组织创始人或管理员。
-                  </p>
-                  {errors?.primaryOwnerUserId ? (
-                    <p className="mt-1 text-caption-1-regular text-text-error-primary">
-                      {errors.primaryOwnerUserId}
-                    </p>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="text-caption-1-regular text-text-error-primary">
-                  该组织没有可用的创始人或管理员，暂时无法发布组织项目。
-                </p>
-              )
-            ) : (
-              <>
-                <input type="hidden" name="primaryOwnerUserId" value={currentUserId} />
-                <p className="text-caption-2-regular text-text-tertiary">
-                  主拥有人：当前账号（个人项目可自行删除）。
-                </p>
-              </>
-            )
-          ) : null}
           {organizations.length === 0 ? (
             <p className="text-caption-2-regular text-text-tertiary">
               {unclaimed
@@ -198,46 +122,6 @@ export function ProjectForm({
           />
           {project?.owner_organization_id ? (
             <input type="hidden" name="organizationId" value={project.owner_organization_id} />
-          ) : null}
-          {isAdmin &&
-          project?.owner_organization_id &&
-          organizationAdminOptions.length > 0 ? (
-            <div>
-              <Select
-                label="主拥有人"
-                name="primaryOwnerUserId"
-                selectedKey={primaryOwner}
-                onSelectionChange={(key) => setPrimaryOwner(String(key))}
-              >
-                {organizationAdminOptions.map((admin) => (
-                  <SelectItem key={admin.id} id={admin.id}>
-                    {admin.display_name}（@{admin.handle}）
-                  </SelectItem>
-                ))}
-              </Select>
-              <p className="mt-1 text-caption-2-regular text-text-tertiary">
-                管理员可以调整组织项目的主拥有人。
-              </p>
-            </div>
-          ) : (
-            <>
-              <input
-                type="hidden"
-                name="primaryOwnerUserId"
-                value={project?.primary_owner_user_id ?? project?.owner_user_id ?? ""}
-              />
-              <p className="text-caption-2-regular text-text-tertiary">
-                主拥有人：
-                {project?.primary_owner?.display_name ??
-                  project?.owner_user?.display_name ??
-                  "未设置"}
-              </p>
-            </>
-          )}
-          {errors?.primaryOwnerUserId ? (
-            <p className="text-caption-1-regular text-text-error-primary">
-              {errors.primaryOwnerUserId}
-            </p>
           ) : null}
           {!canChooseStatus ? <input type="hidden" name="statusKey" value="" /> : null}
         </>

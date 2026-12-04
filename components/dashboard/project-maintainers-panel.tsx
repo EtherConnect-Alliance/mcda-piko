@@ -19,8 +19,9 @@ export function ProjectMaintainersPanel({
   maintainers: ProjectMaintainerView[];
   canManage: boolean;
 }) {
-  const owner = project.primary_owner ?? project.owner_user;
-  const ownerName = owner?.display_name ?? project.owner_org?.name ?? "未设置主拥有人";
+  const owner = project.owner_user;
+  const ownerName = project.owner_org?.name ?? owner?.display_name ?? "未设置拥有者";
+  const ownerSubtitle = owner ? `@${owner.handle}` : project.owner_org ? "组织拥有者" : "项目尚无拥有者";
 
   return (
     <section className="rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6">
@@ -28,11 +29,11 @@ export function ProjectMaintainersPanel({
         <div>
           <h2 className="text-title-3-semibold text-text-primary">维护者</h2>
           <p className="mt-1 text-body-2-regular text-text-secondary">
-            参考 GitHub 仓库协作方式：拥有者可以邀请多名开发者共同管理项目，只有拥有者或管理员可以删除项目。
+            参考 GitHub 仓库协作方式：拥有者可以邀请多名开发者共同管理项目，只有拥有者（组织项目为组织管理员）或管理员可以删除项目。
           </p>
         </div>
         <Chip variant="caption" color="neutral">
-          {maintainers.length + (owner ? 1 : 0)} 人
+          {maintainers.length + (owner || project.owner_org ? 1 : 0)} 人
         </Chip>
       </div>
 
@@ -49,9 +50,7 @@ export function ProjectMaintainersPanel({
           />
           <div className="min-w-0">
             <p className="truncate text-body-medium text-text-primary">{ownerName}</p>
-            <p className="truncate text-caption-1-regular text-text-tertiary">
-              {owner ? `@${owner.handle}` : "组织创始人或管理员可被设为主拥有人"}
-            </p>
+            <p className="truncate text-caption-1-regular text-text-tertiary">{ownerSubtitle}</p>
           </div>
         </div>
       </div>

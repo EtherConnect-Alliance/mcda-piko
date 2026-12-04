@@ -128,7 +128,8 @@ begin
     return new;
   end if;
 
-  if not is_admin_viewer then
+  if not is_admin_viewer
+     and current_setting('mcda.project_transfer', true) is distinct from 'on' then
     if new.short_id is distinct from old.short_id then
       raise exception 'short_id is immutable' using errcode = '42501';
     end if;
@@ -358,3 +359,97 @@ revoke all on function public.add_project_maintainer(uuid, text) from public, an
 revoke all on function public.remove_project_maintainer(uuid, uuid) from public, anon;
 grant execute on function public.add_project_maintainer(uuid, text) to authenticated;
 grant execute on function public.remove_project_maintainer(uuid, uuid) to authenticated;
+
+-- Transfer ownership between a user and an organization. The trigger guard
+-- above permits the ownership change only through this RPC.
+create or replace function public.transfer_project_ownership(
+  p_project uuid,
+  p_target_type text,
+  p_organization uuid,
+  p_handle text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_owner_user uuid;
+  v_owner_org uuid;
+  v_target uuid;
+begin
+  if v_actor is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+
+  select owner_user_id, owner_organization_id
+  into v_owner_user, v_owner_org
+  from public.projects
+  where id = p_project
+  for update;
+
+  if not found then
+    raise exception 'project not found' using errcode = 'P0002';
+  end if;
+  if not (
+    public.is_admin()
+    or v_owner_user = v_actor
+    or (v_owner_org is not null and public.is_org_admin(v_owner_org))
+  ) then
+    raise exception 'only the project owner can transfer the project' using errcode = '42501';
+  end if;
+
+  if p_target_type = 'organization' then
+    if p_organization is null then
+      raise exception 'organization is required' using errcode = '22023';
+    end if;
+    if not exists (
+      select 1 from public.organizations o
+      where o.id = p_organization
+        and o.status = 'active'
+        and not o.claimable
+    ) then
+      raise exception 'target organization is not available' using errcode = '22023';
+    end if;
+    if not (public.is_admin() or public.is_org_admin(p_organization)) then
+      raise exception 'you must administer the target organization' using errcode = '42501';
+    end if;
+
+    perform set_config('mcda.project_transfer', 'on', true);
+    update public.projects
+    set owner_user_id = null,
+        owner_organization_id = p_organization
+    where id = p_project;
+  elsif p_target_type = 'user' then
+    if coalesce(btrim(p_handle), '') = '' then
+      v_target := v_actor;
+    else
+      select id into v_target
+      from public.profiles
+      where lower(handle) = lower(btrim(p_handle))
+        and status = 'active'
+        and role in ('developer', 'admin');
+    end if;
+
+    if v_target is null then
+      raise exception 'target account not found' using errcode = 'P0002';
+    end if;
+
+    perform set_config('mcda.project_transfer', 'on', true);
+    update public.projects
+    set owner_user_id = v_target,
+        owner_organization_id = null
+    where id = p_project;
+
+    delete from public.project_maintainers
+    where project_id = p_project and user_id = v_target;
+  else
+    raise exception 'invalid target type' using errcode = '22023';
+  end if;
+end;
+$$;
+
+revoke all on function public.transfer_project_ownership(uuid, text, uuid, text) from public, anon;
+grant execute on function public.transfer_project_ownership(uuid, text, uuid, text) to authenticated;
+

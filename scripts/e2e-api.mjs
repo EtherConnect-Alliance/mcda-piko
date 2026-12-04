@@ -56,7 +56,6 @@ function projectPayload(ownerId, shortId, status = "normal") {
     short_name: "E2E",
     type_key: "utility",
     owner_user_id: ownerId,
-    primary_owner_user_id: ownerId,
     created_by: ownerId,
     readme: "这是一个用于验证 RLS 与状态触发器的临时项目，至少二十个字符。",
     open_source: "full",
@@ -521,7 +520,7 @@ async function main() {
     console.log("ok  organization claim resubmission + founder membership");
   }
 
-  // 11. primary owner delete + review status guard
+  // 11. owner delete + review status guard
   {
     const ownerChange = await dev.client
       .from("projects")
@@ -554,7 +553,7 @@ async function main() {
       .eq("id", deleteInsert.data.id)
       .select("id")
       .maybeSingle();
-    assert.equal(deniedDelete.data, null, "only the primary owner or an admin may delete");
+    assert.equal(deniedDelete.data, null, "only the project owner or an admin may delete");
 
     const ownerDelete = await dev.client
       .from("projects")
@@ -564,7 +563,7 @@ async function main() {
       .maybeSingle();
     assert.equal(ownerDelete.error, null, ownerDelete.error?.message);
     assert.equal(ownerDelete.data?.id, deleteInsert.data.id);
-    console.log("ok  primary owner delete + review status guard");
+    console.log("ok  owner delete + review status guard");
   }
 
   // 12. awards visibility and write permissions
@@ -633,6 +632,72 @@ async function main() {
       .maybeSingle();
     assert.equal(publicPost.data?.show_on_dashboard, true);
     console.log("ok  dashboard announcement flag");
+  }
+
+  // 14. collaborators can manage but not delete or transfer; owner transfer works
+  {
+    const maintainerShortId = `e2e-maint-${suffix}`;
+    const created = await dev.client
+      .from("projects")
+      .insert(projectPayload(dev.userId, maintainerShortId))
+      .select("id")
+      .maybeSingle();
+    assert.equal(created.error, null, created.error?.message);
+
+    const added = await dev.client.rpc("add_project_maintainer", {
+      p_project: created.data.id,
+      p_handle: "org",
+    });
+    assert.equal(added.error, null, added.error?.message);
+
+    const collaboratorEdit = await org.client
+      .from("projects")
+      .update({ status_note: "collaborator edit" })
+      .eq("id", created.data.id)
+      .select("id")
+      .maybeSingle();
+    assert.equal(collaboratorEdit.error, null, collaboratorEdit.error?.message);
+    assert.equal(collaboratorEdit.data?.id, created.data.id);
+
+    const collaboratorDelete = await org.client
+      .from("projects")
+      .delete()
+      .eq("id", created.data.id)
+      .select("id")
+      .maybeSingle();
+    assert.equal(collaboratorDelete.data, null, "collaborators must not delete");
+
+    const collaboratorTransfer = await org.client.rpc("transfer_project_ownership", {
+      p_project: created.data.id,
+      p_target_type: "user",
+      p_organization: null,
+      p_handle: "org",
+    });
+    assert.notEqual(collaboratorTransfer.error, null, "collaborators must not transfer");
+
+    const toOrganization = await admin.client.rpc("transfer_project_ownership", {
+      p_project: created.data.id,
+      p_target_type: "organization",
+      p_organization: createdClaimOrgId,
+      p_handle: null,
+    });
+    assert.equal(toOrganization.error, null, toOrganization.error?.message);
+
+    const toUser = await admin.client.rpc("transfer_project_ownership", {
+      p_project: created.data.id,
+      p_target_type: "user",
+      p_organization: null,
+      p_handle: "dev",
+    });
+    assert.equal(toUser.error, null, toUser.error?.message);
+
+    const transferred = await db.query(
+      "select owner_user_id, owner_organization_id from public.projects where id = $1",
+      [created.data.id],
+    );
+    assert.equal(transferred.rows[0]?.owner_user_id, dev.userId);
+    assert.equal(transferred.rows[0]?.owner_organization_id, null);
+    console.log("ok  maintainers + project ownership transfer");
   }
 }
 

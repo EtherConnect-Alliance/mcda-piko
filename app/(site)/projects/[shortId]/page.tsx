@@ -53,8 +53,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
   if (user && !canManage) {
     if (project.owner_user_id === user.authId) {
       canManage = true;
-    } else if (project.primary_owner_user_id === user.authId) {
-      canManage = true;
     } else if (maintainers.some((maintainer) => maintainer.user_id === user.authId)) {
       canManage = true;
     } else if (project.owner_organization_id) {
@@ -88,27 +86,16 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
         href: `/organizations/${project.owner_org.slug}`,
         icon: project.owner_org.icon_url,
       }
-    : project.primary_owner
+    : project.owner_user
       ? {
-          name: project.primary_owner.display_name,
-          href: `/members/${project.primary_owner.handle}`,
-          icon: project.primary_owner.avatar_url,
+          name: project.owner_user.display_name,
+          href: `/members/${project.owner_user.handle}`,
+          icon: project.owner_user.avatar_url,
         }
-      : project.owner_user
-        ? {
-            name: project.owner_user.display_name,
-            href: `/members/${project.owner_user.handle}`,
-            icon: project.owner_user.avatar_url,
-          }
-        : null;
-  const maintainer = project.primary_owner ?? project.owner_user;
-  const maintainerName = maintainer?.display_name ?? project.owner_org?.name ?? "待认领";
-  const maintainerHref = maintainer
-    ? `/members/${maintainer.handle}`
-    : project.owner_org
-      ? `/organizations/${project.owner_org.slug}`
       : null;
-  const maintainerIcon = maintainer?.avatar_url ?? project.owner_org?.icon_url ?? null;
+  const ownerName = publisher?.name ?? "待认领";
+  const ownerHref = publisher?.href ?? null;
+  const ownerIcon = publisher?.icon ?? null;
 
   return (
     <div>
@@ -261,45 +248,34 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
               />
             ) : null}
             <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
-              <h2 className="text-title-3-semibold text-text-primary">维护者</h2>
+              <h2 className="text-title-3-semibold text-text-primary">拥有者与维护者</h2>
               <div className="mt-3 flex items-center gap-3">
                 <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-background-secondary-default text-caption-1-semibold text-text-tertiary">
-                  {maintainerIcon ? (
-                    <img src={maintainerIcon} alt="" className="size-full object-cover" loading="lazy" />
+                  {ownerIcon ? (
+                    <img src={ownerIcon} alt="" className="size-full object-cover" loading="lazy" />
                   ) : (
-                    initials(maintainerName)
+                    initials(ownerName)
                   )}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-body-medium text-text-primary">
-                    {maintainerHref ? (
-                      <Link href={maintainerHref} className="hover:text-accent-500">
-                        {maintainerName}
+                    {ownerHref ? (
+                      <Link href={ownerHref} className="hover:text-accent-500">
+                        {ownerName}
                       </Link>
                     ) : (
-                      maintainerName
+                      ownerName
                     )}
                   </p>
                   <p className="text-caption-2-regular text-text-tertiary">
                     {project.claimable
                       ? "尚未绑定账户"
                       : project.owner_org
-                        ? "主拥有人 · 组织项目"
-                        : "个人项目"}
+                        ? "拥有者 · 组织项目"
+                        : "拥有者 · 个人项目"}
                   </p>
                 </div>
               </div>
-              {project.owner_org ? (
-                <p className="mt-3 text-caption-2-regular text-text-tertiary">
-                  所属组织：
-                  <Link
-                    href={`/organizations/${project.owner_org.slug}`}
-                    className="text-accent-500 hover:underline"
-                  >
-                    {project.owner_org.name}
-                  </Link>
-                </p>
-              ) : null}
               {maintainers.length > 0 ? (
                 <div className="mt-3 border-t border-separator-border pt-3">
                   <p className="text-caption-2-regular text-text-tertiary">协作维护者</p>

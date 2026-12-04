@@ -136,7 +136,10 @@ const inputStyles = sortCx({
     "relative flex w-full items-center",
     "rounded-2lg",
     "bg-background-tertiary-default text-foreground-icon-tertiary",
-    "ring-2 ring-inset ring-transparent",
+    // Rest edge: the fill is the same neutral-800 as a dark card, so without a
+    // border the field vanishes in dark mode. Light mode keeps its filled look
+    // because border/button/default and the fill are both neutral-200.
+    "ring-2 ring-inset ring-border-button-default",
     "transition-[background-color,box-shadow,color] duration-[var(--input-transition-ms)] ease",
   ].join(" "),
 
@@ -196,8 +199,9 @@ export function inputFieldClassName(
     hasAddon ? inputStyles.fieldWithAddonSize[size] : inputStyles.fieldSize[size],
     // Hover: idle, no focus, no disabled, no invalid
     isHovered && !isFocusWithin && !isDisabled && !isInvalid && "ring-border-button-hover",
-    // Focus wins over hover
-    isFocusWithin && !isDisabled && !isInvalid && "ring-border-button-active",
+    // Focus wins over hover: the system focus colour, so the selected field
+    // reads clearly against the resting edge above.
+    isFocusWithin && !isDisabled && !isInvalid && "ring-border-focus-ring",
     // Disabled
     isDisabled && "bg-input-disabled-background text-input-disabled-foreground",
     // Invalid

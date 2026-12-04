@@ -205,7 +205,7 @@ export const GeetestCaptcha = forwardRef<GeetestCaptchaHandle, GeetestCaptchaPro
     return (
       <div className="flex flex-col gap-1">
         <p className="text-caption-2-regular text-text-tertiary">
-          提交前需完成极验人机验证。
+          本网站受 行为验 4.0 保护，适用 GeeTest 的用户条款和隐私策略
         </p>
         {error ? (
           <p role="alert" className="text-caption-1-regular text-text-error-primary">

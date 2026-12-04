@@ -46,18 +46,6 @@ function ownerOf(project: ProjectJoined): ApiProjectSummary["owner"] {
   return null;
 }
 
-function primaryOwnerOf(project: ProjectJoined): ApiProjectSummary["primaryOwner"] {
-  const profile = project.primary_owner;
-  if (!profile) return null;
-  return {
-    kind: "user",
-    handle: profile.handle,
-    displayName: profile.display_name,
-    avatarUrl: profile.avatar_url,
-    url: absoluteUrl(`/members/${profile.handle}`),
-  };
-}
-
 export function serializeProjectSummary(project: ProjectJoined): ApiProjectSummary {
   return {
     shortId: project.short_id,
@@ -79,7 +67,6 @@ export function serializeProjectSummary(project: ProjectJoined): ApiProjectSumma
     coverUrl: project.cover_url,
     summary: excerpt(project.readme, 200),
     owner: ownerOf(project),
-    primaryOwner: primaryOwnerOf(project),
     createdAt: project.created_at,
     updatedAt: project.updated_at,
     publishedAt: project.published_at,

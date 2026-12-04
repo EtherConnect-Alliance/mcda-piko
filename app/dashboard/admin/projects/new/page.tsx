@@ -4,7 +4,7 @@ import { getClaimableOrganizations } from "@/lib/queries/claims";
 import { getProjectStatuses, getProjectTypes } from "@/lib/queries/taxonomy";
 
 export default async function NewUnclaimedProjectPage() {
-  const user = await requireAdmin();
+  await requireAdmin();
   const [types, statuses, organizations] = await Promise.all([
     getProjectTypes(),
     getProjectStatuses(),
@@ -24,7 +24,6 @@ export default async function NewUnclaimedProjectPage() {
         types={types}
         statuses={statuses}
         organizations={organizations}
-        currentUserId={user.authId}
         unclaimed
       />
     </div>

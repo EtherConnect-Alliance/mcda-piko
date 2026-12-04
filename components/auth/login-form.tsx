@@ -107,12 +107,6 @@ export function LoginForm({ next }: { next: string }) {
         ) : null}
       </form>
 
-      <details className="rounded-2xl border border-border-button-default bg-background-secondary-default p-3">
-        <summary className="cursor-pointer list-none text-caption-1-medium text-text-secondary [&::-webkit-details-marker]:hidden">
-          没收到确认邮件？
-        </summary>
-        <ResendForm />
-      </details>
 
       <p className="text-center text-caption-1-regular text-text-tertiary">
         还没有账号？

@@ -9,9 +9,8 @@ import { excerpt } from "@/lib/text";
 import type { ProjectJoined } from "@/lib/types";
 
 export function ProjectCard({ project }: { project: ProjectJoined }) {
-  const maintainer = project.primary_owner ?? project.owner_user;
-  const ownerName = project.owner_org?.name ?? maintainer?.display_name ?? "待认领";
-  const ownerIcon = project.owner_org?.icon_url ?? maintainer?.avatar_url ?? null;
+  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "待认领";
+  const ownerIcon = project.owner_org?.icon_url ?? project.owner_user?.avatar_url ?? null;
 
   return (
     <article className="group relative flex h-full flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-5 transition-colors hover:border-border-button-hover hover:shadow-card">

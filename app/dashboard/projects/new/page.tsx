@@ -1,7 +1,7 @@
 import { ProjectForm } from "@/components/dashboard/project-form";
-import { isAdmin, requireDeveloper } from "@/lib/auth";
+import { requireDeveloper } from "@/lib/auth";
 import { getProjectStatuses, getProjectTypes } from "@/lib/queries/taxonomy";
-import { getMyOrganizations, getOrganizationAdmins } from "@/lib/queries/organizations";
+import { getMyOrganizations } from "@/lib/queries/organizations";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -40,9 +40,6 @@ export default async function NewProjectPage({
   const defaultOrganizationId = organizations.some((org) => org.id === requestedOrg)
     ? requestedOrg
     : undefined;
-  const organizationAdmins = await getOrganizationAdmins(
-    organizations.map((organization) => organization.id),
-  );
 
   return (
     <div className="space-y-6">
@@ -57,9 +54,6 @@ export default async function NewProjectPage({
         types={types}
         statuses={statuses}
         organizations={organizations}
-        organizationAdmins={organizationAdmins}
-        currentUserId={user.authId}
-        isAdmin={isAdmin(user)}
         defaultOrganizationId={defaultOrganizationId}
       />
     </div>

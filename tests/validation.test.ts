@@ -9,6 +9,7 @@ import {
   postSchema,
   projectCreateSchema,
   projectReviewSchema,
+  projectTransferSchema,
   registerSchema,
 } from "@/lib/validation.ts";
 
@@ -115,11 +116,6 @@ test("claim target type and project owner modes stay explicit", () => {
   assert.equal(projectCreateSchema.shape.ownerKind.safeParse("organization").success, true);
   assert.equal(projectCreateSchema.shape.organizationId.safeParse("").success, true);
   assert.equal(projectCreateSchema.shape.organizationId.safeParse("not-a-uuid").success, false);
-  assert.equal(
-    projectCreateSchema.shape.primaryOwnerUserId.safeParse("4b5ee46f-0a63-4f0f-b19a-f49333a06a65")
-      .success,
-    true,
-  );
 });
 
 test("award names are parsed from newline text with bounds", () => {
@@ -155,6 +151,31 @@ test("project review status is limited to the three public states", () => {
   );
   assert.equal(
     projectReviewSchema.safeParse({ projectId, reviewStatus: "unknown" }).success,
+    false,
+  );
+});
+
+test("project transfer requires a target organization or a valid handle", () => {
+  const projectId = "4b5ee46f-0a63-4f0f-b19a-f49333a06a65";
+  assert.equal(
+    projectTransferSchema.safeParse({
+      projectId,
+      targetType: "organization",
+      organizationId: "4b5ee46f-0a63-4f0f-b19a-f49333a06a65",
+    }).success,
+    true,
+  );
+  assert.equal(
+    projectTransferSchema.safeParse({ projectId, targetType: "organization", organizationId: "" })
+      .success,
+    false,
+  );
+  assert.equal(
+    projectTransferSchema.safeParse({ projectId, targetType: "user", handle: "dev-user" }).success,
+    true,
+  );
+  assert.equal(
+    projectTransferSchema.safeParse({ projectId, targetType: "user", handle: "bad handle" }).success,
     false,
   );
 });

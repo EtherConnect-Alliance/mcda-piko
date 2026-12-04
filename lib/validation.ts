@@ -175,6 +175,34 @@ export const projectMaintainerRemoveSchema = z.object({
   userId: z.string().uuid(),
 });
 
+export const projectTransferSchema = z
+  .object({
+    projectId: z.string().uuid(),
+    targetType: z.enum(["user", "organization"]),
+    organizationId: z.string().uuid().optional().or(z.literal("")).default(""),
+    handle: z.string().trim().max(40).optional().default(""),
+  })
+  .superRefine((value, context) => {
+    if (value.targetType === "organization" && !value.organizationId) {
+      context.addIssue({
+        code: "custom",
+        path: ["organizationId"],
+        message: "请选择要转移到的组织。",
+      });
+    }
+    if (
+      value.targetType === "user" &&
+      value.handle &&
+      !HANDLE_PATTERN.test(value.handle.toLowerCase())
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["handle"],
+        message: "请输入有效的开发者短名。",
+      });
+    }
+  });
+
 export const projectStatusSchema = z.object({
   projectId: z.string().uuid(),
   statusKey: z.string().trim().min(2).max(40),

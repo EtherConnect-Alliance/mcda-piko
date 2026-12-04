@@ -11,6 +11,7 @@ import {
   projectMaintainerRemoveSchema,
   projectMaintainerSchema,
   projectReviewSchema,
+  projectTransferSchema,
   projectUpdateSchema,
 } from "@/lib/validation";
 import {
@@ -22,7 +23,6 @@ import {
 } from "@/lib/actions/helpers";
 import {
   getMyOrganizations,
-  getOrganizationAdmins,
   getOrganizationById,
 } from "@/lib/queries/organizations";
 
@@ -84,7 +84,6 @@ export async function createProjectAction(
       promoImages: formString(formData, "promoImages"),
       ownerKind: formString(formData, "ownerKind") || "user",
       organizationId: formString(formData, "organizationId"),
-      primaryOwnerUserId: formString(formData, "primaryOwnerUserId"),
       statusKey: formString(formData, "statusKey") || "normal",
       confirmRights: formString(formData, "confirmRights"),
     });
@@ -93,7 +92,6 @@ export async function createProjectAction(
 
     let ownerUserId: string | null = null;
     let ownerOrganizationId: string | null = null;
-    let primaryOwnerUserId: string | null = null;
 
     if (input.ownerKind === "organization") {
       if (!input.organizationId) {
@@ -116,21 +114,9 @@ export async function createProjectAction(
         return fail("bad_request", "待认领组织不能作为发布身份。");
       }
 
-      const admins = await getOrganizationAdmins([input.organizationId]);
-      const adminIds = new Set(
-        (admins[input.organizationId] ?? []).map((admin) => admin.id),
-      );
-      if (!input.primaryOwnerUserId || !adminIds.has(input.primaryOwnerUserId)) {
-        return fail("bad_request", "请选择该组织的主拥有人。", {
-          primaryOwnerUserId: "请选择组织创始人或管理员作为主拥有人。",
-        });
-      }
-
       ownerOrganizationId = input.organizationId;
-      primaryOwnerUserId = input.primaryOwnerUserId;
     } else {
       ownerUserId = user.authId;
-      primaryOwnerUserId = user.authId;
     }
 
     const supabase = await createSupabaseServerClient();
@@ -139,7 +125,6 @@ export async function createProjectAction(
       short_id: input.shortId,
       owner_user_id: ownerUserId,
       owner_organization_id: ownerOrganizationId,
-      primary_owner_user_id: primaryOwnerUserId,
       created_by: user.authId,
       status_key: intent,
     });
@@ -185,7 +170,6 @@ export async function updateProjectAction(
       iconUrl: formString(formData, "iconUrl"),
       coverUrl: formString(formData, "coverUrl"),
       promoImages: formString(formData, "promoImages"),
-      primaryOwnerUserId: formString(formData, "primaryOwnerUserId"),
       statusKey: formString(formData, "statusKey"),
     });
 
@@ -193,9 +177,9 @@ export async function updateProjectAction(
 
     const { data: current, error: currentError } = await supabase
       .from("projects")
-      .select("status_key, primary_owner_user_id")
+      .select("status_key")
       .eq("id", id)
-      .maybeSingle<{ status_key: string; primary_owner_user_id: string | null }>();
+      .maybeSingle<{ status_key: string }>();
 
     if (currentError || !current) return fail("not_found", "没有找到该项目。");
 
@@ -217,16 +201,6 @@ export async function updateProjectAction(
       ...basePayload(input),
       status_key: nextStatusKey,
     };
-
-    // Ownership itself is immutable from this form; administrators may
-    // reassign the primary owner on organization projects.
-    if (
-      user.profile.role === "admin" &&
-      input.primaryOwnerUserId &&
-      input.primaryOwnerUserId !== current.primary_owner_user_id
-    ) {
-      patch.primary_owner_user_id = input.primaryOwnerUserId;
-    }
 
     const { error } = await supabase.from("projects").update(patch).eq("id", id);
 
@@ -341,7 +315,7 @@ export async function addProjectMaintainerAction(
         return fail("not_found", "没有找到该开发者账号，或对方尚未通过开发者认证。");
       }
       if (error.code === "42501") {
-        return fail("forbidden", "只有主拥有人或管理员可以添加维护者。");
+        return fail("forbidden", "只有项目拥有者或管理员可以添加维护者。");
       }
       if (error.code === "22023") {
         return fail("bad_request", error.message);
@@ -378,7 +352,7 @@ export async function removeProjectMaintainerAction(
 
     if (error) {
       if (error.code === "42501") {
-        return fail("forbidden", "只有主拥有人或管理员可以移除维护者。");
+        return fail("forbidden", "只有项目拥有者或管理员可以移除维护者。");
       }
       return actionFailure(error, "移除维护者失败。");
     }
@@ -394,6 +368,57 @@ export async function removeProjectMaintainerAction(
   }
 }
 
+export async function transferProjectOwnershipAction(
+  _prev: ActionResult<void> | undefined,
+  formData: FormData,
+): Promise<ActionResult<void>> {
+  try {
+    await actionUser();
+    const input = parseWith(projectTransferSchema, {
+      projectId: formString(formData, "projectId"),
+      targetType: formString(formData, "targetType") || "user",
+      organizationId: formString(formData, "organizationId"),
+      handle: formString(formData, "handle"),
+    });
+
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("transfer_project_ownership", {
+      p_project: input.projectId,
+      p_target_type: input.targetType,
+      p_organization:
+        input.targetType === "organization" && input.organizationId
+          ? input.organizationId
+          : null,
+      p_handle: input.targetType === "user" ? input.handle : null,
+    });
+
+    if (error) {
+      if (error.code === "42501") {
+        return fail("forbidden", "你没有转移该项目的权限。");
+      }
+      if (error.code === "P0002") {
+        return fail("not_found", "没有找到目标账号或项目。");
+      }
+      if (error.code === "22023") {
+        return fail("bad_request", error.message);
+      }
+      return actionFailure(error, "转移项目失败。");
+    }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/projects");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/dashboard/admin/projects");
+    revalidatePath("/dashboard/projects");
+    revalidatePath(`/dashboard/projects/${input.projectId}/edit`);
+    return { ok: true, message: "项目归属已转移。" };
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return actionFailure(error, "转移项目失败。");
+  }
+}
+
 export async function deleteProjectAction(formData: FormData): Promise<ActionResult<void>> {
   try {
     const user = await actionUser();
@@ -403,16 +428,24 @@ export async function deleteProjectAction(formData: FormData): Promise<ActionRes
     const supabase = await createSupabaseServerClient();
     const { data: project } = await supabase
       .from("projects")
-      .select("primary_owner_user_id")
+      .select("owner_user_id, owner_organization_id")
       .eq("id", id)
-      .maybeSingle<{ primary_owner_user_id: string | null }>();
+      .maybeSingle<{ owner_user_id: string | null; owner_organization_id: string | null }>();
 
     if (!project) return fail("not_found", "没有找到该项目。");
-    if (
-      user.profile.role !== "admin" &&
-      project.primary_owner_user_id !== user.authId
-    ) {
-      return fail("forbidden", "只有主拥有人或管理员可以删除该项目。");
+
+    let canDelete =
+      user.profile.role === "admin" || project.owner_user_id === user.authId;
+    if (!canDelete && project.owner_organization_id) {
+      const memberships = await getMyOrganizations(user.authId);
+      canDelete = memberships.some(
+        (membership) =>
+          membership.organization?.id === project.owner_organization_id &&
+          (membership.role === "founder" || membership.role === "admin"),
+      );
+    }
+    if (!canDelete) {
+      return fail("forbidden", "只有项目拥有者、组织管理员或管理员可以删除该项目。");
     }
 
     const { error } = await supabase.from("projects").delete().eq("id", id);

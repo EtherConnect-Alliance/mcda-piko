@@ -3,6 +3,7 @@ import { RiExternalLinkLine } from "@remixicon/react";
 
 import { ProjectForm } from "@/components/dashboard/project-form";
 import { ProjectMaintainersPanel } from "@/components/dashboard/project-maintainers-panel";
+import { ProjectTransferForm } from "@/components/dashboard/project-transfer-form";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select, SelectItem } from "@/components/base/select/select";
@@ -13,12 +14,9 @@ import { REVIEW_STATUS_CHIP, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { deleteProjectAction, setProjectReviewStatusAction } from "@/lib/actions/projects";
-import {
-  getProjectById,
-  getProjectMaintainers,
-  getProjectStatusEvents,
-} from "@/lib/queries/projects";
-import { getMyOrganizations, getOrganizationAdmins } from "@/lib/queries/organizations";
+import { getProjectById, getProjectMaintainers, getProjectStatusEvents } from "@/lib/queries/projects";
+import { getAllOrganizations } from "@/lib/queries/admin";
+import { getMyOrganizations } from "@/lib/queries/organizations";
 import { getProjectStatuses, getProjectTypes } from "@/lib/queries/taxonomy";
 
 type Params = { id: string };
@@ -38,27 +36,23 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
     getProjectMaintainers(id),
   ]);
 
-  let canManage = isAdmin(user) || project.owner_user_id === user.authId;
-  if (!canManage && project.primary_owner_user_id === user.authId) {
-    canManage = true;
-  }
-  if (!canManage && maintainers.some((maintainer) => maintainer.user_id === user.authId)) {
-    canManage = true;
-  }
-  if (!canManage && project.owner_organization_id) {
-    canManage = memberships.some(
-      (membership) =>
-        membership.organization?.id === project.owner_organization_id &&
-        (membership.role === "founder" || membership.role === "admin"),
-    );
-  }
+  const orgAdmin = project.owner_organization_id
+    ? memberships.some(
+        (membership) =>
+          membership.organization?.id === project.owner_organization_id &&
+          (membership.role === "founder" || membership.role === "admin"),
+      )
+    : false;
+
+  const canManage =
+    isAdmin(user) ||
+    project.owner_user_id === user.authId ||
+    orgAdmin ||
+    maintainers.some((maintainer) => maintainer.user_id === user.authId);
   if (!canManage) notFound();
 
-  const canDelete = isAdmin(user) || project.primary_owner_user_id === user.authId;
+  const canDelete = isAdmin(user) || project.owner_user_id === user.authId || orgAdmin;
   const canManageMaintainers = canDelete;
-  const organizationAdmins = await getOrganizationAdmins(
-    project.owner_organization_id ? [project.owner_organization_id] : [],
-  );
 
   const ownerSettable = allStatuses.filter((status) => status.owner_settable);
   const statusLabels = new Map(
@@ -76,6 +70,19 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
       name: membership.organization!.name,
       slug: membership.organization!.slug,
     }));
+
+  const transferOrganizations = isAdmin(user)
+    ? (await getAllOrganizations())
+        .filter(
+          (organization) =>
+            organization.status === "active" && !organization.claimable,
+        )
+        .map((organization) => ({
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+        }))
+    : organizations;
 
   return (
     <div className="space-y-5">
@@ -107,9 +114,6 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
         types={types}
         statuses={ownerSettable}
         organizations={organizations}
-        organizationAdmins={organizationAdmins}
-        currentUserId={user.authId}
-        isAdmin={isAdmin(user)}
       />
 
       <ProjectMaintainersPanel
@@ -117,6 +121,14 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
         maintainers={maintainers}
         canManage={canManageMaintainers}
       />
+
+      {canDelete ? (
+        <ProjectTransferForm
+          project={project}
+          organizations={transferOrganizations}
+          defaultHandle={user.profile.handle}
+        />
+      ) : null}
 
       <section className="rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -172,7 +184,7 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
         <section className="rounded-3xl border border-border-error-default bg-background-primary-default p-5 sm:p-6">
           <h2 className="text-title-3-semibold text-text-primary">删除项目</h2>
           <p className="mt-1 text-body-2-regular text-text-secondary">
-            主拥有人或管理员可以删除项目。删除后无法恢复，操作记录会随项目一并移除。
+            拥有者（组织项目为组织管理员）或管理员可以删除项目。删除后无法恢复，操作记录会随项目一并移除。
           </p>
           <ToastActionForm action={deleteProjectAction} className="mt-4">
             <input type="hidden" name="projectId" value={project.id} />

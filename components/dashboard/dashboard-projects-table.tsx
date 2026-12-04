@@ -60,10 +60,10 @@ export function DashboardProjectsTable({ projects }: { projects: ProjectJoined[]
               <TableCell>
                 <div className="min-w-28">
                   <p className="text-body-2-regular text-text-primary">
-                    {project.owner_org?.name ?? "个人项目"}
+                    {project.owner_org?.name ?? project.owner_user?.display_name ?? "个人项目"}
                   </p>
                   <p className="text-caption-2-regular text-text-tertiary">
-                    主拥有人：{project.primary_owner?.display_name ?? "未设置"}
+                    {project.owner_org ? "组织项目" : "个人项目"}
                   </p>
                 </div>
               </TableCell>
