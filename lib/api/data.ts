@@ -1,4 +1,4 @@
-import { PUBLIC_PROJECT_STATUS_KEYS } from "@/lib/constants";
+import { PUBLIC_PROJECT_STATUS_KEYS, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { createSupabaseAnonClient } from "@/lib/supabase/server";
 import {
   PROJECT_SELECT,
@@ -102,7 +102,19 @@ export async function apiProjects(
       .eq("status", "active")
       .maybeSingle();
     if (!profile) return { items: [], total: 0 };
-    request = request.eq("owner_user_id", profile.id);
+
+    const { data: maintainerRows } = await supabase
+      .from("project_maintainers")
+      .select("project_id")
+      .eq("user_id", profile.id);
+    const maintainerIds = (maintainerRows ?? []).map(
+      (row: { project_id: string }) => row.project_id,
+    );
+    const ownerFilters = [`owner_user_id.eq.${profile.id}`];
+    if (maintainerIds.length > 0) {
+      ownerFilters.push(`id.in.(${maintainerIds.join(",")})`);
+    }
+    request = request.or(ownerFilters.join(","));
   }
 
   const term = query.q?.replace(/[%_,()'"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 64);
@@ -436,6 +448,10 @@ export async function apiMeta() {
       tone: string;
       description: string | null;
     }[],
+    reviewStatuses: Object.entries(REVIEW_STATUS_LABELS).map(([key, label]) => ({
+      key,
+      label,
+    })),
     categories: CATEGORY_OPTIONS,
     openSourceOptions: OPEN_SOURCE_OPTIONS,
     sortOptions: SORT_OPTIONS.map((option) => ({ key: option.key, label: option.label })),

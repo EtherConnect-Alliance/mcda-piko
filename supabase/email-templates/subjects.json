@@ -1,0 +1,32 @@
+[
+  {
+    "file": "confirm-signup.html",
+    "subject": "确认你的邮箱，完成 MCDA 注册",
+    "title": "确认你的邮箱，完成 MCDA 注册"
+  },
+  {
+    "file": "invite-user.html",
+    "subject": "邀请你加入 MCDA",
+    "title": "邀请你加入 MCDA"
+  },
+  {
+    "file": "magic-link.html",
+    "subject": "你的 MCDA 登录验证码",
+    "title": "你的 MCDA 登录验证码"
+  },
+  {
+    "file": "change-email.html",
+    "subject": "确认你的新邮箱 · MCDA",
+    "title": "确认你的新邮箱 · MCDA"
+  },
+  {
+    "file": "reset-password.html",
+    "subject": "重置你的 MCDA 密码",
+    "title": "重置你的 MCDA 密码"
+  },
+  {
+    "file": "reauthentication.html",
+    "subject": "MCDA 安全验证码",
+    "title": "MCDA 安全验证码"
+  }
+]

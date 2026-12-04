@@ -19,6 +19,9 @@ import { actionAdmin, isRedirectError, parseWith } from "@/lib/actions/helpers";
 function refreshAdmin() {
   revalidatePath("/", "layout");
   revalidatePath("/dashboard/admin");
+  revalidatePath("/dashboard/admin/users");
+  revalidatePath("/dashboard/admin/organizations");
+  revalidatePath("/dashboard/admin/projects");
   revalidatePath("/projects");
   revalidatePath("/organizations");
   revalidatePath("/members");
@@ -200,7 +203,7 @@ export async function saveProjectTypeAction(formData: FormData): Promise<ActionR
     if (error) return actionFailure(error, "保存类型失败。");
 
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/admin/taxonomy");
+    revalidatePath("/dashboard/admin/settings");
     return { ok: true, message: "项目类型已保存。" };
   } catch (error) {
     if (isRedirectError(error)) throw error;
@@ -244,7 +247,7 @@ export async function saveProjectStatusAction(formData: FormData): Promise<Actio
 
     revalidatePath("/", "layout");
     revalidatePath("/projects");
-    revalidatePath("/dashboard/admin/taxonomy");
+    revalidatePath("/dashboard/admin/settings");
     return { ok: true, message: "项目状态已保存。" };
   } catch (error) {
     if (isRedirectError(error)) throw error;

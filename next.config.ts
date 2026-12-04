@@ -20,6 +20,10 @@ const remotePatterns = (() => {
 const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
   },
   turbopack: {
     rules: {
@@ -51,6 +55,24 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+        ],
+      },
+      {
+        source: "/mcda-icon/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/brand/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/templates/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
         ],
       },
     ];

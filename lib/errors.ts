@@ -6,6 +6,7 @@ export type ErrorCode =
   | "conflict"
   | "email_not_confirmed"
   | "suspended"
+  | "captcha_failed"
   | "rate_limited"
   | "internal_error";
 

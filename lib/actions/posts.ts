@@ -30,6 +30,7 @@ export async function savePostAction(
       content: formString(formData, "content"),
       coverUrl: formString(formData, "coverUrl"),
       pinned: formBoolean(formData, "pinned"),
+      showOnDashboard: formBoolean(formData, "showOnDashboard"),
       status: formString(formData, "status") || "draft",
     });
 
@@ -53,6 +54,7 @@ export async function savePostAction(
       content: input.content,
       cover_url: input.coverUrl || null,
       pinned: input.pinned ?? false,
+      show_on_dashboard: input.showOnDashboard ?? false,
       status: input.status,
     };
 

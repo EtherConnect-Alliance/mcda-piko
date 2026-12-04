@@ -56,6 +56,7 @@ function projectPayload(ownerId, shortId, status = "normal") {
     short_name: "E2E",
     type_key: "utility",
     owner_user_id: ownerId,
+    primary_owner_user_id: ownerId,
     created_by: ownerId,
     readme: "这是一个用于验证 RLS 与状态触发器的临时项目，至少二十个字符。",
     open_source: "full",
@@ -519,11 +520,126 @@ async function main() {
     assert.equal(boundProject.data?.claimable, false);
     console.log("ok  organization claim resubmission + founder membership");
   }
+
+  // 11. primary owner delete + review status guard
+  {
+    const ownerChange = await dev.client
+      .from("projects")
+      .update({ review_status: "certified" })
+      .eq("short_id", projectShortId)
+      .select("id")
+      .maybeSingle();
+    assert.equal(ownerChange.data, null, "owner must not change review status");
+
+    const adminReview = await admin.client
+      .from("projects")
+      .update({ review_status: "certified", reviewed_at: new Date().toISOString() })
+      .eq("short_id", projectShortId)
+      .select("review_status")
+      .maybeSingle();
+    assert.equal(adminReview.error, null, adminReview.error?.message);
+    assert.equal(adminReview.data?.review_status, "certified");
+
+    const deleteShortId = `e2e-delete-${suffix}`;
+    const deleteInsert = await dev.client
+      .from("projects")
+      .insert(projectPayload(dev.userId, deleteShortId))
+      .select("id")
+      .maybeSingle();
+    assert.equal(deleteInsert.error, null, deleteInsert.error?.message);
+
+    const deniedDelete = await user.client
+      .from("projects")
+      .delete()
+      .eq("id", deleteInsert.data.id)
+      .select("id")
+      .maybeSingle();
+    assert.equal(deniedDelete.data, null, "only the primary owner or an admin may delete");
+
+    const ownerDelete = await dev.client
+      .from("projects")
+      .delete()
+      .eq("id", deleteInsert.data.id)
+      .select("id")
+      .maybeSingle();
+    assert.equal(ownerDelete.error, null, ownerDelete.error?.message);
+    assert.equal(ownerDelete.data?.id, deleteInsert.data.id);
+    console.log("ok  primary owner delete + review status guard");
+  }
+
+  // 12. awards visibility and write permissions
+  {
+    const awardName = `E2E 评优 ${suffix}`;
+    const awardInsert = await admin.client
+      .from("awards")
+      .insert({
+        name: awardName,
+        type: "internal",
+        status: "announced",
+        voting_enabled: true,
+        award_names: ["E2E 奖项"],
+        created_by: admin.userId,
+      })
+      .select("id")
+      .maybeSingle();
+    assert.equal(awardInsert.error, null, awardInsert.error?.message);
+
+    const anon = makeClient();
+    const publicAward = await anon
+      .from("awards")
+      .select("id,name,status")
+      .eq("id", awardInsert.data.id)
+      .maybeSingle();
+    assert.equal(publicAward.error, null, publicAward.error?.message);
+    assert.equal(publicAward.data?.name, awardName);
+
+    const devAward = await dev.client
+      .from("awards")
+      .insert({ name: `${awardName} dev`, type: "internal", status: "announced", award_names: ["x"] })
+      .select("id")
+      .maybeSingle();
+    assert.notEqual(devAward.error, null, "non-admin must not create awards");
+
+    const hidden = await admin.client
+      .from("awards")
+      .update({ status: "hidden" })
+      .eq("id", awardInsert.data.id);
+    assert.equal(hidden.error, null, hidden.error?.message);
+    const hiddenAward = await anon
+      .from("awards")
+      .select("id")
+      .eq("id", awardInsert.data.id)
+      .maybeSingle();
+    assert.equal(hiddenAward.data, null, "hidden awards are not public");
+    console.log("ok  awards RLS + public visibility");
+  }
+
+  // 13. dashboard announcement flag
+  {
+    const dashboardPost = await admin.client
+      .from("posts")
+      .update({ show_on_dashboard: true })
+      .eq("slug", postSlug)
+      .select("slug,show_on_dashboard")
+      .maybeSingle();
+    assert.equal(dashboardPost.error, null, dashboardPost.error?.message);
+    assert.equal(dashboardPost.data?.show_on_dashboard, true);
+
+    const anon = makeClient();
+    const publicPost = await anon
+      .from("posts")
+      .select("show_on_dashboard")
+      .eq("slug", postSlug)
+      .maybeSingle();
+    assert.equal(publicPost.data?.show_on_dashboard, true);
+    console.log("ok  dashboard announcement flag");
+  }
 }
 
 async function cleanup() {
   try {
     if (!dbConnected) return;
+    await db.query("delete from public.awards where name like 'E2E 评优 %'");
     await db.query("delete from public.posts where slug like 'e2e-post-%' or slug = $1", [postSlug]);
     await db.query("delete from public.projects where short_id like 'e2e-%'");
     if (createdOrgId) await db.query("delete from public.organizations where id = $1", [createdOrgId]);

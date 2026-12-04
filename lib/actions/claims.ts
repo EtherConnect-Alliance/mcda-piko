@@ -16,7 +16,9 @@ import { actionAdmin, actionUser, isRedirectError, parseWith } from "@/lib/actio
 
 function refreshClaims() {
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/admin/claims");
+  revalidatePath("/dashboard/admin");
+  revalidatePath("/dashboard/admin/projects");
+  revalidatePath("/dashboard/admin/organizations");
   revalidatePath("/projects");
   revalidatePath("/organizations");
 }

@@ -134,6 +134,54 @@ export async function getOrganizationMembers(orgId: string): Promise<Organizatio
   }));
 }
 
+export interface OrganizationAdminOption {
+  id: string;
+  handle: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+/** Founder/admin accounts per organization, used to pick a project's primary
+ *  owner. Only active accounts are returned. */
+export async function getOrganizationAdmins(
+  orgIds: string[],
+): Promise<Record<string, OrganizationAdminOption[]>> {
+  const unique = [...new Set(orgIds.filter(Boolean))];
+  if (unique.length === 0) return {};
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("organization_members")
+    .select("org_id, profile:profiles!user_id(id,handle,display_name,avatar_url,status)")
+    .in("org_id", unique)
+    .in("role", ["founder", "admin"]);
+
+  if (error) return {};
+
+  const map: Record<string, OrganizationAdminOption[]> = {};
+  for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {
+    const profile = pickOne<{
+      id: string;
+      handle: string;
+      display_name: string;
+      avatar_url: string | null;
+      status: string;
+    }>(row.profile);
+    if (!profile || profile.status !== "active") continue;
+    const orgId = row.org_id as string;
+    const list = map[orgId] ?? [];
+    list.push({
+      id: profile.id,
+      handle: profile.handle,
+      display_name: profile.display_name,
+      avatar_url: profile.avatar_url,
+    });
+    map[orgId] = list;
+  }
+
+  return map;
+}
+
 export interface MembershipView {
   role: OrganizationMemberRow["role"];
   organization: OrganizationRow | null;

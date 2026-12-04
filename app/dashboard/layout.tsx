@@ -18,9 +18,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const counts = {
     invitations: invitations.length,
-    pendingReviews: adminCounts
-      ? adminCounts.pendingApplications + adminCounts.pendingOrganizations + adminCounts.pendingClaims
-      : 0,
+    pendingApplications: adminCounts?.pendingApplications ?? 0,
+    pendingOrganizations: adminCounts?.pendingOrganizations ?? 0,
+    pendingClaims: adminCounts?.pendingClaims ?? 0,
+    pendingProjectReviews: adminCounts?.pendingProjectReviews ?? 0,
   };
 
   return (

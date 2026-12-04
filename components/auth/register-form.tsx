@@ -1,22 +1,59 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { FormMessage } from "@/components/auth/form-message";
+import {
+  GeetestCaptcha,
+  type GeetestCaptchaHandle,
+  type GeetestValidation,
+} from "@/components/auth/geetest-captcha";
 import { registerAction } from "@/lib/actions/auth";
 
 export function RegisterForm() {
   const [state, formAction, pending] = useActionState(registerAction, undefined);
   const errors = state && !state.ok ? state.fieldErrors : undefined;
+  const formRef = useRef<HTMLFormElement>(null);
+  const captchaRef = useRef<GeetestCaptchaHandle>(null);
+  const [captcha, setCaptcha] = useState<GeetestValidation | null>(null);
+  const captchaEnabled = Boolean(process.env.NEXT_PUBLIC_GEETEST_CAPTCHA_ID);
+  const needsReverify = Boolean(captchaEnabled && state && !state.ok && captcha);
+
+  useEffect(() => {
+    if (captcha) formRef.current?.requestSubmit();
+  }, [captcha]);
 
   if (state?.ok) return <FormMessage state={state} />;
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form
+      ref={formRef}
+      action={formAction}
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        if (!captchaEnabled) return;
+        if (needsReverify) {
+          event.preventDefault();
+          return;
+        }
+        if (!captcha) {
+          event.preventDefault();
+          captchaRef.current?.show();
+        }
+      }}
+    >
+      {captcha ? (
+        <>
+          <input type="hidden" name="lot_number" value={captcha.lot_number} />
+          <input type="hidden" name="captcha_output" value={captcha.captcha_output} />
+          <input type="hidden" name="pass_token" value={captcha.pass_token} />
+          <input type="hidden" name="gen_time" value={captcha.gen_time} />
+        </>
+      ) : null}
       <Input
         label="邮箱"
         name="email"
@@ -64,10 +101,25 @@ export function RegisterForm() {
         ) : null}
       </div>
 
+      <GeetestCaptcha ref={captchaRef} onSuccess={setCaptcha} />
+
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "提交中…" : "注册"}
       </Button>
       <FormMessage state={state} />
+      {needsReverify ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="small"
+          onClick={() => {
+            setCaptcha(null);
+            captchaRef.current?.reset();
+          }}
+        >
+          重新完成人机验证
+        </Button>
+      ) : null}
 
       <p className="text-center text-caption-1-regular text-text-tertiary">
         已有账号？

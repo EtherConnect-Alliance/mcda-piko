@@ -2,7 +2,7 @@ import { cache } from "react";
 
 import { sanitizeSearchTerm } from "@/lib/text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { ProjectJoined, ProjectRow, ProjectStatusEventRow } from "@/lib/types";
+import type { ProjectJoined, ProjectMaintainerView, ProjectRow, ProjectStatusEventRow } from "@/lib/types";
 
 import { getPublicStatusKeys } from "./taxonomy";
 
@@ -38,6 +38,7 @@ export interface ProjectListOptions {
   q?: string;
   type?: string;
   status?: string;
+  review?: string;
   openSource?: string;
   organizationId?: string;
   ownerUserId?: string;
@@ -66,9 +67,17 @@ export async function getProjectList(options: ProjectListOptions = {}): Promise<
     .in("status_key", options.status ? [options.status] : publicKeys);
 
   if (options.type) query = query.eq("type_key", options.type);
+  if (options.review) query = query.eq("review_status", options.review);
   if (options.openSource) query = query.eq("open_source", options.openSource);
   if (options.organizationId) query = query.eq("owner_organization_id", options.organizationId);
-  if (options.ownerUserId) query = query.eq("owner_user_id", options.ownerUserId);
+  if (options.ownerUserId) {
+    const maintainerIds = await getMaintainerProjectIds(options.ownerUserId);
+    const ownerFilters = [`owner_user_id.eq.${options.ownerUserId}`];
+    if (maintainerIds.length > 0) {
+      ownerFilters.push(`id.in.(${maintainerIds.join(",")})`);
+    }
+    query = query.or(ownerFilters.join(","));
+  }
 
   const q = sanitizeSearchTerm(options.q);
   if (q) {
@@ -149,6 +158,10 @@ export async function getManageableProjects(
   const supabase = await createSupabaseServerClient();
   let query = supabase.from("projects").select(PROJECT_SELECT);
   const filters = [`owner_user_id.eq.${userId}`];
+  const maintainerIds = await getMaintainerProjectIds(userId);
+  if (maintainerIds.length > 0) {
+    filters.push(`id.in.(${maintainerIds.join(",")})`);
+  }
   if (organizationIds.length > 0) {
     filters.push(`owner_organization_id.in.(${organizationIds.join(",")})`);
   }
@@ -168,6 +181,37 @@ export async function getProjectStatusEvents(projectId: string): Promise<Project
     .limit(50);
   if (error) return [];
   return (data ?? []) as unknown as ProjectStatusEventRow[];
+}
+
+export async function getProjectMaintainers(
+  projectId: string,
+): Promise<ProjectMaintainerView[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("project_maintainers")
+    .select(
+      "project_id,user_id,added_by,created_at,profile:profiles!user_id(id,handle,display_name,avatar_url,role,status)",
+    )
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: true });
+  if (error) return [];
+
+  return ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+    ...(row as unknown as ProjectMaintainerView),
+    profile: (Array.isArray(row.profile)
+      ? row.profile[0]
+      : row.profile) as ProjectMaintainerView["profile"],
+  }));
+}
+
+export async function getMaintainerProjectIds(userId: string): Promise<string[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("project_maintainers")
+    .select("project_id")
+    .eq("user_id", userId);
+  if (error) return [];
+  return ((data ?? []) as { project_id: string }[]).map((row) => row.project_id);
 }
 
 export async function getProjectCount(): Promise<number> {

@@ -4,21 +4,60 @@ import { RiAddLine } from "@remixicon/react";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Textarea } from "@/components/base/textarea/textarea";
+import { AdminClaimsPanel } from "@/components/dashboard/admin-claims-panel";
 import { SectionTabs } from "@/components/dashboard/section-tabs";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { StatusChip } from "@/components/ui/status-chip";
-import { ORG_STATUS_CHIP, ORG_STATUS_LABELS } from "@/lib/constants";
-import { formatDateTime } from "@/lib/format";
-import { requireAdmin } from "@/lib/auth";
-import { getAllOrganizations } from "@/lib/queries/admin";
 import { reviewOrganizationAction, setOrganizationStatusAction } from "@/lib/actions/admin";
 import type { FormAction } from "@/lib/actions/helpers";
+import { requireAdmin } from "@/lib/auth";
+import { ORG_STATUS_CHIP, ORG_STATUS_LABELS } from "@/lib/constants";
+import { formatDateTime } from "@/lib/format";
+import { getAllOrganizations } from "@/lib/queries/admin";
 
 const review = reviewOrganizationAction as unknown as FormAction;
 const setStatus = setOrganizationStatusAction as unknown as FormAction;
 
-export default async function AdminOrganizationsPage() {
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function AdminOrganizationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
+  const tab = first(params.tab) === "claims" ? "claims" : "list";
+
+  if (tab === "claims") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-title-1-semibold text-text-primary">组织管理</h1>
+          <p className="mt-1 text-body-2-regular text-text-secondary">
+            审核组织入驻与待认领组织的认领申请。
+          </p>
+        </div>
+        <SectionTabs
+          ariaLabel="组织管理"
+          tabs={[
+            { href: "/dashboard/admin/organizations", label: "组织列表", active: false },
+            {
+              href: "/dashboard/admin/organizations?tab=claims",
+              label: "认领审核",
+              active: true,
+            },
+          ]}
+        />
+        <AdminClaimsPanel targetType="organization" />
+      </div>
+    );
+  }
+
   const organizations = await getAllOrganizations();
   const pending = organizations.filter((organization) => organization.status === "pending");
 
@@ -37,12 +76,14 @@ export default async function AdminOrganizationsPage() {
       </div>
 
       <SectionTabs
-        ariaLabel="管理审核"
+        ariaLabel="组织管理"
         tabs={[
-          { href: "/dashboard/admin/applications", label: "开发者认证", active: false },
-          { href: "/dashboard/admin/organizations", label: "组织入驻", active: true },
-          { href: "/dashboard/admin/projects", label: "项目审核", active: false },
-          { href: "/dashboard/admin/claims", label: "认领审核", active: false },
+          { href: "/dashboard/admin/organizations", label: "组织列表", active: true },
+          {
+            href: "/dashboard/admin/organizations?tab=claims",
+            label: "认领审核",
+            active: false,
+          },
         ]}
       />
 
@@ -53,14 +94,19 @@ export default async function AdminOrganizationsPage() {
       ) : (
         <ul className="space-y-4">
           {pending.map((organization) => (
-            <li key={organization.id} className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
+            <li
+              key={organization.id}
+              className="rounded-3xl border border-border-button-default bg-background-primary-default p-5"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-title-3-semibold text-text-primary">{organization.name}</p>
                 <StatusChip
                   label={ORG_STATUS_LABELS[organization.status]}
                   tone={ORG_STATUS_CHIP[organization.status]}
                 />
-                <span className="text-caption-2-regular text-text-tertiary">{organization.slug}</span>
+                <span className="text-caption-2-regular text-text-tertiary">
+                  {organization.slug}
+                </span>
               </div>
               <p className="mt-1 text-caption-1-regular text-text-tertiary">
                 创建于 {formatDateTime(organization.created_at)}
@@ -116,12 +162,16 @@ export default async function AdminOrganizationsPage() {
                   {organization.slug}
                 </span>
               </div>
-              {!organization.claimable && (organization.status === "active" || organization.status === "suspended") ? (
+              {!organization.claimable &&
+              (organization.status === "active" || organization.status === "suspended") ? (
                 <details className="mt-2">
                   <summary className="cursor-pointer list-none text-caption-1-medium text-text-secondary [&::-webkit-details-marker]:hidden">
                     {organization.status === "active" ? "停用组织" : "恢复组织"}
                   </summary>
-                  <form action={setStatus} className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <form
+                    action={setStatus}
+                    className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end"
+                  >
                     <input type="hidden" name="id" value={organization.id} />
                     <input
                       type="hidden"
@@ -129,7 +179,11 @@ export default async function AdminOrganizationsPage() {
                       value={organization.status === "active" ? "true" : "false"}
                     />
                     <div className="min-w-0 flex-1">
-                      <Input name="note" placeholder="原因 / 备注（可选）" aria-label="组织状态备注" />
+                      <Input
+                        name="note"
+                        placeholder="原因 / 备注（可选）"
+                        aria-label="组织状态备注"
+                      />
                     </div>
                     <SubmitButton size="small" variant="secondary">
                       {organization.status === "active" ? "确认停用" : "确认恢复"}

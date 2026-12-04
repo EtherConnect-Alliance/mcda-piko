@@ -52,13 +52,16 @@ const DASHBOARD_ROUTES = [
   "/dashboard/verification",
   "/dashboard/profile",
   "/dashboard/admin",
-  "/dashboard/admin/applications",
-  "/dashboard/admin/projects",
-  "/dashboard/admin/organizations",
   "/dashboard/admin/users",
-  "/dashboard/admin/taxonomy",
+  "/dashboard/admin/users?tab=applications",
+  "/dashboard/admin/projects",
+  "/dashboard/admin/projects?tab=claims",
+  "/dashboard/admin/organizations",
+  "/dashboard/admin/organizations?tab=claims",
+  "/dashboard/admin/awards",
   "/dashboard/admin/posts",
   "/dashboard/admin/settings",
+  "/dashboard/admin/settings?tab=taxonomy",
 ];
 
 const browser = await chromium.launch({ executablePath: EDGE, headless: true });

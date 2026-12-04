@@ -8,7 +8,7 @@ import { ProjectCard } from "@/components/projects/project-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/section";
 import { PaginationNav } from "@/components/ui/pagination-nav";
-import { OPEN_SOURCE_LABELS, PROJECT_LIST_PAGE_SIZE } from "@/lib/constants";
+import { OPEN_SOURCE_LABELS, PROJECT_LIST_PAGE_SIZE, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { getProjectList } from "@/lib/queries/projects";
 import { getProjectTypes } from "@/lib/queries/taxonomy";
 import { cx } from "@/utils/cx";
@@ -51,6 +51,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const q = first(params.q) ?? "";
   const type = first(params.type) ?? "";
+  const review = first(params.review) ?? "";
   const openSource = first(params.openSource) ?? "";
   const sort = first(params.sort) === "newest" ? "newest" : first(params.sort) === "name" ? "name" : "rank";
   const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
@@ -60,6 +61,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     getProjectList({
       q,
       type: type || undefined,
+      review: review || undefined,
       openSource: openSource || undefined,
       sort,
       page,
@@ -67,7 +69,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     }),
   ]);
 
-  const hasFilters = Boolean(q || type || openSource || sort !== "rank");
+  const hasFilters = Boolean(q || type || review || openSource || sort !== "rank");
 
   return (
     <div>
@@ -94,6 +96,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               />
             </div>
             {type ? <input type="hidden" name="type" value={type} /> : null}
+            {review ? <input type="hidden" name="review" value={review} /> : null}
             {openSource ? <input type="hidden" name="openSource" value={openSource} /> : null}
             {sort !== "rank" ? <input type="hidden" name="sort" value={sort} /> : null}
             <div className="flex items-center gap-2">
@@ -123,6 +126,24 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                   {item.label}
                 </Link>
               ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="me-1 text-caption-1-semibold text-text-tertiary">审查</span>
+              <Link href={filterHref(params, { review: undefined })} className={chipClass(!review)}>
+                全部
+              </Link>
+              {(Object.keys(REVIEW_STATUS_LABELS) as (keyof typeof REVIEW_STATUS_LABELS)[]).map(
+                (key) => (
+                  <Link
+                    key={key}
+                    href={filterHref(params, { review: key })}
+                    className={chipClass(review === key)}
+                  >
+                    {REVIEW_STATUS_LABELS[key]}
+                  </Link>
+                ),
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

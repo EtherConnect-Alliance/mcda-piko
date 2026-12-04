@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   RiArticleLine,
+  RiAwardLine,
   RiDashboardLine,
   RiFileList3Line,
-  RiFolderShield2Line,
-  RiInboxUnarchiveLine,
   RiMenuLine,
+  RiSettings3Line,
   RiTeamLine,
   RiUser3Line,
 } from "@remixicon/react";
@@ -24,7 +24,10 @@ import { LogoMark } from "@/components/brand/logo";
 
 export interface DashboardCounts {
   invitations: number;
-  pendingReviews: number;
+  pendingApplications: number;
+  pendingOrganizations: number;
+  pendingClaims: number;
+  pendingProjectReviews: number;
 }
 
 function selectedKey(pathname: string, items: DashboardNavItem[]) {
@@ -85,30 +88,52 @@ export function DashboardShell({
       ? [
           {
             key: "admin-overview",
-            label: "管理概览",
-            icon: RiFolderShield2Line,
+            label: "仪表盘",
+            icon: RiDashboardLine,
             href: "/dashboard/admin",
             section: "管理",
           },
           {
-            key: "admin-review",
-            label: "审核",
-            icon: RiInboxUnarchiveLine,
-            href: "/dashboard/admin/applications",
-            match: [
-              "/dashboard/admin/organizations",
-              "/dashboard/admin/projects",
-              "/dashboard/admin/claims",
-            ],
-            badge: counts.pendingReviews > 0 ? counts.pendingReviews : undefined,
+            key: "admin-users",
+            label: "用户",
+            icon: RiUser3Line,
+            href: "/dashboard/admin/users",
+            badge: counts.pendingApplications > 0 ? counts.pendingApplications : undefined,
           },
-          { key: "admin-users", label: "用户", icon: RiUser3Line, href: "/dashboard/admin/users" },
           {
-            key: "admin-content",
-            label: "内容",
+            key: "admin-organizations",
+            label: "组织",
+            icon: RiTeamLine,
+            href: "/dashboard/admin/organizations",
+            badge: counts.pendingOrganizations > 0 ? counts.pendingOrganizations : undefined,
+          },
+          {
+            key: "admin-projects",
+            label: "项目",
+            icon: RiFileList3Line,
+            href: "/dashboard/admin/projects",
+            badge:
+              counts.pendingProjectReviews + counts.pendingClaims > 0
+                ? counts.pendingProjectReviews + counts.pendingClaims
+                : undefined,
+          },
+          {
+            key: "admin-awards",
+            label: "评优",
+            icon: RiAwardLine,
+            href: "/dashboard/admin/awards",
+          },
+          {
+            key: "admin-blog",
+            label: "Blog",
             icon: RiArticleLine,
             href: "/dashboard/admin/posts",
-            match: ["/dashboard/admin/taxonomy", "/dashboard/admin/settings"],
+          },
+          {
+            key: "admin-settings",
+            label: "设置",
+            icon: RiSettings3Line,
+            href: "/dashboard/admin/settings",
           },
         ]
       : []),
@@ -165,12 +190,6 @@ export function DashboardShell({
             <LogoMark className="h-7" />
             <span className="text-title-3-semibold text-text-primary">MCDA</span>
             <span className="text-caption-1-regular text-text-tertiary">控制台</span>
-          </Link>
-          <Link
-            href="/"
-            className="ms-auto text-caption-1-medium text-text-tertiary hover:text-text-primary"
-          >
-            返回官网
           </Link>
         </header>
 

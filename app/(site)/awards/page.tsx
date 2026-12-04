@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import { RiAwardLine } from "@remixicon/react";
 
+import { AwardCard } from "@/components/awards/award-card";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { PageHeader, SectionHeading } from "@/components/ui/section";
 import { AWARD_CATEGORIES, AWARD_FLOW, AWARD_PRINCIPLES } from "@/content/site";
+import { getPublicAwards } from "@/lib/queries/awards";
 
 export const metadata: Metadata = {
   title: "年度评优",
   description: "MCDA 年度优秀项目与开发者评选的奖项、参评条件与流程说明。",
 };
 
-export default function AwardsPage() {
+export default async function AwardsPage() {
+  const awards = await getPublicAwards();
+
   return (
     <div>
       <PageHeader
@@ -18,8 +22,8 @@ export default function AwardsPage() {
         title="年度评优"
         description="以技术价值、联盟贡献与完成度为依据的联盟评选。不收费、不排名商业化。"
         actions={
-          <ButtonLink href="/projects?status=excellent" variant="secondary" size="small">
-            查看优秀项目
+          <ButtonLink href="/projects?review=certified" variant="secondary" size="small">
+            查看联盟认证项目
           </ButtonLink>
         }
       />
@@ -29,9 +33,24 @@ export default function AwardsPage() {
           <RiAwardLine className="mt-0.5 size-5 shrink-0 text-accent-500" aria-hidden />
           <p className="text-body-2-regular leading-relaxed text-text-secondary">
             MCDA 评奖属于联盟自发活动，结果会公开并接受联盟反馈。
-            首届评选将在联盟准备就绪后启动；当前展示的“优秀项目”为运营标记。
+            评优的报名与投票安排以管理员发布的状态为准。
           </p>
         </div>
+
+        {awards.length > 0 ? (
+          <section className="mt-12">
+            <SectionHeading
+              eyebrow="Current"
+              title="当前评优"
+              description="联盟正在筹备或进行中的评优活动。"
+            />
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {awards.map((award) => (
+                <AwardCard key={award.id} award={award} />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className="mt-12">
           <SectionHeading eyebrow="Categories" title="奖项分类" description="分类会随联盟项目类型变化调整。" />

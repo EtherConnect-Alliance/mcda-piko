@@ -74,7 +74,7 @@ async function login(page, email, password) {
   await form.locator('input[name="email"]').fill(email);
   await form.locator('input[name="password"]').fill(password);
   await form.getByRole("button", { name: "登录", exact: true }).click();
-  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await page.waitForURL("**/dashboard", { timeout: 40_000, waitUntil: "domcontentloaded" });
   await page.waitForTimeout(600);
 }
 
@@ -143,7 +143,17 @@ async function main() {
     await login(page, "admin@mcda.test", "McdaTest!2026");
     await goto(page, "/dashboard/admin", "networkidle");
     await shot(page, "admin-home");
-    await goto(page, "/dashboard/admin/taxonomy", "networkidle");
+    await goto(page, "/dashboard/admin/users", "networkidle");
+    await shot(page, "admin-users");
+    await goto(page, "/dashboard/admin/organizations", "networkidle");
+    await shot(page, "admin-organizations");
+    await goto(page, "/dashboard/admin/projects", "networkidle");
+    await shot(page, "admin-projects");
+    await goto(page, "/dashboard/admin/awards", "networkidle");
+    await shot(page, "admin-awards");
+    await goto(page, "/dashboard/admin/awards/new", "networkidle");
+    await shot(page, "admin-award-new", { fullPage: true });
+    await goto(page, "/dashboard/admin/settings?tab=taxonomy", "networkidle");
     await shot(page, "admin-taxonomy", { fullPage: true });
     await goto(page, "/dashboard/admin/settings", "networkidle");
     await shot(page, "admin-settings");

@@ -2,12 +2,23 @@ import { notFound } from "next/navigation";
 import { RiExternalLinkLine } from "@remixicon/react";
 
 import { ProjectForm } from "@/components/dashboard/project-form";
+import { ProjectMaintainersPanel } from "@/components/dashboard/project-maintainers-panel";
 import { ButtonLink } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { ToastActionForm } from "@/components/forms/toast-action-form";
+import { SubmitButton } from "@/components/forms/submit-button";
 import { StatusChip } from "@/components/ui/status-chip";
+import { REVIEW_STATUS_CHIP, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { isAdmin, requireUser } from "@/lib/auth";
-import { getProjectById, getProjectStatusEvents } from "@/lib/queries/projects";
-import { getMyOrganizations } from "@/lib/queries/organizations";
+import { deleteProjectAction, setProjectReviewStatusAction } from "@/lib/actions/projects";
+import {
+  getProjectById,
+  getProjectMaintainers,
+  getProjectStatusEvents,
+} from "@/lib/queries/projects";
+import { getMyOrganizations, getOrganizationAdmins } from "@/lib/queries/organizations";
 import { getProjectStatuses, getProjectTypes } from "@/lib/queries/taxonomy";
 
 type Params = { id: string };
@@ -19,14 +30,21 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
   const project = await getProjectById(id);
   if (!project) notFound();
 
-  const [types, allStatuses, memberships, events] = await Promise.all([
+  const [types, allStatuses, memberships, events, maintainers] = await Promise.all([
     getProjectTypes(),
     getProjectStatuses(),
     getMyOrganizations(user.authId),
     getProjectStatusEvents(id),
+    getProjectMaintainers(id),
   ]);
 
   let canManage = isAdmin(user) || project.owner_user_id === user.authId;
+  if (!canManage && project.primary_owner_user_id === user.authId) {
+    canManage = true;
+  }
+  if (!canManage && maintainers.some((maintainer) => maintainer.user_id === user.authId)) {
+    canManage = true;
+  }
   if (!canManage && project.owner_organization_id) {
     canManage = memberships.some(
       (membership) =>
@@ -35,6 +53,12 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
     );
   }
   if (!canManage) notFound();
+
+  const canDelete = isAdmin(user) || project.primary_owner_user_id === user.authId;
+  const canManageMaintainers = canDelete;
+  const organizationAdmins = await getOrganizationAdmins(
+    project.owner_organization_id ? [project.owner_organization_id] : [],
+  );
 
   const ownerSettable = allStatuses.filter((status) => status.owner_settable);
   const statusLabels = new Map(
@@ -57,7 +81,7 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-title-1-semibold text-text-primary">编辑项目</h1>
+          <h1 className="text-title-1-semibold text-text-primary">项目设置</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-body-2-regular text-text-secondary">
             <span>{project.name}</span>
             <span className="text-text-tertiary">·</span>
@@ -83,7 +107,82 @@ export default async function EditProjectPage({ params }: { params: Promise<Para
         types={types}
         statuses={ownerSettable}
         organizations={organizations}
+        organizationAdmins={organizationAdmins}
+        currentUserId={user.authId}
+        isAdmin={isAdmin(user)}
       />
+
+      <ProjectMaintainersPanel
+        project={project}
+        maintainers={maintainers}
+        canManage={canManageMaintainers}
+      />
+
+      <section className="rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-title-3-semibold text-text-primary">项目审查</h2>
+            <p className="mt-1 text-caption-1-regular text-text-tertiary">
+              审查状态面向公众展示；只有管理员可以修改。
+            </p>
+          </div>
+          <StatusChip
+            label={REVIEW_STATUS_LABELS[project.review_status]}
+            tone={REVIEW_STATUS_CHIP[project.review_status]}
+          />
+        </div>
+        {isAdmin(user) ? (
+          <ToastActionForm
+            action={setProjectReviewStatusAction}
+            className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+          >
+            <input type="hidden" name="projectId" value={project.id} />
+            <Select
+              label="审查状态"
+              name="reviewStatus"
+              defaultSelectedKey={project.review_status}
+              size="sm"
+            >
+              {(Object.keys(REVIEW_STATUS_LABELS) as (keyof typeof REVIEW_STATUS_LABELS)[]).map(
+                (key) => (
+                  <SelectItem key={key} id={key}>
+                    {REVIEW_STATUS_LABELS[key]}
+                  </SelectItem>
+                ),
+              )}
+            </Select>
+            <div className="min-w-0 flex-1">
+              <Input
+                label="审查备注（可选）"
+                name="note"
+                defaultValue={project.review_note ?? ""}
+                maxLength={300}
+              />
+            </div>
+            <SubmitButton size="small">保存审查</SubmitButton>
+          </ToastActionForm>
+        ) : (
+          <p className="mt-3 text-body-2-regular text-text-tertiary">
+            {project.review_note ?? "管理员尚未填写审查备注。"}
+          </p>
+        )}
+      </section>
+
+      {canDelete ? (
+        <section className="rounded-3xl border border-border-error-default bg-background-primary-default p-5 sm:p-6">
+          <h2 className="text-title-3-semibold text-text-primary">删除项目</h2>
+          <p className="mt-1 text-body-2-regular text-text-secondary">
+            主拥有人或管理员可以删除项目。删除后无法恢复，操作记录会随项目一并移除。
+          </p>
+          <ToastActionForm action={deleteProjectAction} className="mt-4">
+            <input type="hidden" name="projectId" value={project.id} />
+            <input type="hidden" name="redirectTo" value="/dashboard/projects" />
+            <SubmitButton variant="danger" size="small">
+              删除项目
+            </SubmitButton>
+          </ToastActionForm>
+        </section>
+      ) : null}
 
       <section className="rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6">
         <h2 className="text-title-3-semibold text-text-primary">最近状态变更</h2>

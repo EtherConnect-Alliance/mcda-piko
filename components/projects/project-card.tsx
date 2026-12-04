@@ -3,14 +3,15 @@ import Link from "next/link";
 
 import { Chip } from "@/components/base/badges/chip";
 import { StatusChip } from "@/components/ui/status-chip";
-import { OPEN_SOURCE_CHIP, OPEN_SOURCE_LABELS } from "@/lib/constants";
+import { OPEN_SOURCE_CHIP, OPEN_SOURCE_LABELS, REVIEW_STATUS_CHIP, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { initials } from "@/lib/format";
 import { excerpt } from "@/lib/text";
 import type { ProjectJoined } from "@/lib/types";
 
 export function ProjectCard({ project }: { project: ProjectJoined }) {
-  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "待认领";
-  const ownerIcon = project.owner_org?.icon_url ?? project.owner_user?.avatar_url ?? null;
+  const maintainer = project.primary_owner ?? project.owner_user;
+  const ownerName = project.owner_org?.name ?? maintainer?.display_name ?? "待认领";
+  const ownerIcon = project.owner_org?.icon_url ?? maintainer?.avatar_url ?? null;
 
   return (
     <article className="group relative flex h-full flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-5 transition-colors hover:border-border-button-hover hover:shadow-card">
@@ -39,9 +40,15 @@ export function ProjectCard({ project }: { project: ProjectJoined }) {
           </h3>
           <p className="truncate text-caption-1-regular text-text-tertiary">{project.short_name}</p>
         </div>
-        {project.status && project.status.key !== "normal" ? (
-          <StatusChip label={project.status.label} tone={project.status.tone} />
-        ) : null}
+        <div className="flex flex-col items-end gap-1.5">
+          <StatusChip
+            label={REVIEW_STATUS_LABELS[project.review_status]}
+            tone={REVIEW_STATUS_CHIP[project.review_status]}
+          />
+          {project.status && project.status.key !== "normal" ? (
+            <StatusChip label={project.status.label} tone={project.status.tone} />
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">

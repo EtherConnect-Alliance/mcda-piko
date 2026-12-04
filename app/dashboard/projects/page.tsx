@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { DashboardProjectsTable } from "@/components/dashboard/dashboard-projects-table";
+import { REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { requireUser } from "@/lib/auth";
 import { getManageableProjects } from "@/lib/queries/projects";
 import { getMyOrganizations } from "@/lib/queries/organizations";
@@ -39,6 +40,7 @@ export default async function DashboardProjectsPage({
   const q = (first(params.q) ?? "").trim().toLowerCase();
   const statusFilter = first(params.status) ?? "all";
   const ownerFilter = first(params.owner) ?? "all";
+  const reviewFilter = first(params.review) ?? "all";
 
   const memberships = await getMyOrganizations(user.authId);
   const orgIds = memberships
@@ -50,6 +52,7 @@ export default async function DashboardProjectsPage({
   const projects = allProjects.filter((project) => {
     if (q && !`${project.name} ${project.short_id}`.toLowerCase().includes(q)) return false;
     if (!matchesStatus(project.status_key, statusFilter)) return false;
+    if (reviewFilter !== "all" && project.review_status !== reviewFilter) return false;
     if (ownerFilter === "org" && !project.owner_organization_id) return false;
     if (ownerFilter === "user" && !project.owner_user_id) return false;
     return true;
@@ -65,7 +68,18 @@ export default async function DashboardProjectsPage({
     blocked: allProjects.filter((project) => project.status_key === "blocked").length,
   };
 
-  const hasFilters = Boolean(q || statusFilter !== "all" || ownerFilter !== "all");
+  const hasFilters = Boolean(
+    q || statusFilter !== "all" || ownerFilter !== "all" || reviewFilter !== "all",
+  );
+
+  const reviewHref = (key: string) => {
+    const params = new URLSearchParams();
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (ownerFilter !== "all") params.set("owner", ownerFilter);
+    if (key !== "all") params.set("review", key);
+    const query = params.toString();
+    return query ? `/dashboard/projects?${query}` : "/dashboard/projects";
+  };
 
   return (
     <div className="space-y-5">
@@ -99,6 +113,7 @@ export default async function DashboardProjectsPage({
           </div>
           {statusFilter !== "all" ? <input type="hidden" name="status" value={statusFilter} /> : null}
           {ownerFilter !== "all" ? <input type="hidden" name="owner" value={ownerFilter} /> : null}
+          {reviewFilter !== "all" ? <input type="hidden" name="review" value={reviewFilter} /> : null}
           <Button type="submit" size="small">
             搜索
           </Button>
@@ -129,6 +144,26 @@ export default async function DashboardProjectsPage({
               </Link>
             );
           })}
+          <span className="mx-1 h-4 w-px bg-separator-border" />
+          {[
+            { key: "all", label: "全部审查" },
+            { key: "pending", label: REVIEW_STATUS_LABELS.pending },
+            { key: "verified", label: REVIEW_STATUS_LABELS.verified },
+            { key: "certified", label: REVIEW_STATUS_LABELS.certified },
+          ].map((item) => (
+            <Link
+              key={item.key}
+              href={reviewHref(item.key)}
+              className={cx(
+                "inline-flex items-center rounded-full border px-3 py-1 text-caption-1-medium",
+                reviewFilter === item.key
+                  ? "border-accent-500 bg-accent-500 text-text-white"
+                  : "border-border-button-default text-text-secondary hover:border-border-button-hover",
+              )}
+            >
+              {item.label}
+            </Link>
+          ))}
           <span className="mx-1 h-4 w-px bg-separator-border" />
           {[
             { key: "all", label: "全部归属" },

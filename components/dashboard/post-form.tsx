@@ -78,6 +78,12 @@ export function PostForm({ post }: { post?: PostJoined }) {
         <Checkbox name="pinned" defaultSelected={post?.pinned ?? false}>
           置顶
         </Checkbox>
+        <Checkbox name="showOnDashboard" defaultSelected={post?.show_on_dashboard ?? false}>
+          显示在仪表盘公告区
+        </Checkbox>
+        <p className="-mt-2 text-caption-2-regular text-text-tertiary">
+          勾选后，已发布的公告/变更会显示在控制台侧边栏；仅公告与变更分类会进入该区域。
+        </p>
         <Select label="发布状态" name="status" defaultSelectedKey={post?.status ?? "draft"}>
           <SelectItem id="draft">草稿</SelectItem>
           <SelectItem id="published">已发布</SelectItem>

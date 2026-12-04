@@ -22,7 +22,7 @@ test("sanitizeSearchTerm removes PostgREST metacharacters and control chars", ()
 
 test("slugifyAscii normalizes latin text and strips accents", () => {
   assert.equal(slugifyAscii("Café Launch 2.0!"), "cafe-launch-2-0");
-  assert.equal(slugifyAscii("Minecraft"), "");
+  assert.equal(slugifyAscii("我的世界"), "");
 });
 
 test("detectImage recognises raster signatures and rejects svg", () => {

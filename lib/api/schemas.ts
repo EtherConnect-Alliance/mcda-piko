@@ -21,14 +21,16 @@ export const apiMetaSchema = z.object({
   totalPages: z.number().int(),
 });
 
+export const userOwnerSchema = z.object({
+  kind: z.literal("user"),
+  handle: z.string(),
+  displayName: z.string(),
+  avatarUrl: z.string().nullable(),
+  url: z.string(),
+});
+
 export const ownerSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("user"),
-    handle: z.string(),
-    displayName: z.string(),
-    avatarUrl: z.string().nullable(),
-    url: z.string(),
-  }),
+  userOwnerSchema,
   z.object({
     kind: z.literal("organization"),
     slug: z.string(),
@@ -44,6 +46,7 @@ export const projectSummarySchema = z.object({
   shortName: z.string(),
   type: z.object({ key: z.string(), label: z.string() }).nullable(),
   status: z.object({ key: z.string(), label: z.string(), tone: z.string() }).nullable(),
+  reviewStatus: z.object({ key: z.string(), label: z.string() }),
   openSource: z.enum(["full", "partial", "closed"]),
   openSourceLabel: z.string(),
   license: z.string(),
@@ -51,6 +54,7 @@ export const projectSummarySchema = z.object({
   coverUrl: z.string().nullable(),
   summary: z.string(),
   owner: ownerSchema.nullable(),
+  primaryOwner: userOwnerSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   publishedAt: z.string().nullable(),
@@ -130,6 +134,7 @@ export const postSummarySchema = z.object({
   excerpt: z.string(),
   coverUrl: z.string().nullable(),
   pinned: z.boolean(),
+  showOnDashboard: z.boolean(),
   publishedAt: z.string().nullable(),
   url: z.string(),
 });
@@ -152,6 +157,7 @@ export const metaSchema = z.object({
   statuses: z.array(
     z.object({ key: z.string(), label: z.string(), tone: z.string(), description: z.string().nullable() }),
   ),
+  reviewStatuses: z.array(z.object({ key: z.string(), label: z.string() })),
   categories: z.array(z.object({ key: z.string(), label: z.string() })),
   openSourceOptions: z.array(z.object({ key: z.string(), label: z.string() })),
   sortOptions: z.array(z.object({ key: z.string(), label: z.string() })),

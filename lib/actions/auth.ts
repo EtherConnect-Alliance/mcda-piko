@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/env";
+import { geetestPayloadFromForm, validateGeetest } from "@/lib/geetest";
 import {
   actionFailure,
   fail,
@@ -26,6 +27,12 @@ function confirmationRedirect(next = "/complete-profile") {
   return `${getSiteUrl()}/auth/callback?next=${encodeURIComponent(safeNext(next))}`;
 }
 
+async function captchaError(formData: FormData) {
+  const result = await validateGeetest(geetestPayloadFromForm(formData));
+  if (result.ok) return null;
+  return fail("captcha_failed", "人机验证未通过，请重新验证。");
+}
+
 export async function registerAction(
   _prev: ActionResult<void> | undefined,
   formData: FormData,
@@ -40,6 +47,9 @@ export async function registerAction(
   if (!parsed.success) {
     return fail("bad_request", "请检查表单内容", fieldErrorsFrom(parsed.error));
   }
+
+  const captcha = await captchaError(formData);
+  if (captcha) return captcha;
 
   try {
     const supabase = await createSupabaseServerClient();
@@ -94,6 +104,9 @@ export async function loginAction(
   }
 
   const next = safeNext(formString(formData, "next"));
+
+  const captcha = await captchaError(formData);
+  if (captcha) return captcha;
 
   try {
     const supabase = await createSupabaseServerClient();
@@ -163,6 +176,9 @@ export async function requestPasswordResetAction(
 ): Promise<ActionResult<void>> {
   const email = formString(formData, "email").trim().toLowerCase();
   if (!email) return fail("bad_request", "请输入邮箱地址");
+
+  const captcha = await captchaError(formData);
+  if (captcha) return captcha;
 
   try {
     const supabase = await createSupabaseServerClient();

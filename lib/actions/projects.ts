@@ -5,7 +5,14 @@ import { redirect } from "next/navigation";
 
 import { actionFailure, fail, type ActionResult } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { formString, projectCreateSchema, projectUpdateSchema } from "@/lib/validation";
+import {
+  formString,
+  projectCreateSchema,
+  projectMaintainerRemoveSchema,
+  projectMaintainerSchema,
+  projectReviewSchema,
+  projectUpdateSchema,
+} from "@/lib/validation";
 import {
   actionAdmin,
   actionDeveloper,
@@ -13,7 +20,11 @@ import {
   isRedirectError,
   parseWith,
 } from "@/lib/actions/helpers";
-import { getMyOrganizations, getOrganizationById } from "@/lib/queries/organizations";
+import {
+  getMyOrganizations,
+  getOrganizationAdmins,
+  getOrganizationById,
+} from "@/lib/queries/organizations";
 
 function basePayload(input: {
   name: string;
@@ -73,6 +84,7 @@ export async function createProjectAction(
       promoImages: formString(formData, "promoImages"),
       ownerKind: formString(formData, "ownerKind") || "user",
       organizationId: formString(formData, "organizationId"),
+      primaryOwnerUserId: formString(formData, "primaryOwnerUserId"),
       statusKey: formString(formData, "statusKey") || "normal",
       confirmRights: formString(formData, "confirmRights"),
     });
@@ -81,6 +93,7 @@ export async function createProjectAction(
 
     let ownerUserId: string | null = null;
     let ownerOrganizationId: string | null = null;
+    let primaryOwnerUserId: string | null = null;
 
     if (input.ownerKind === "organization") {
       if (!input.organizationId) {
@@ -99,9 +112,25 @@ export async function createProjectAction(
       if (!organization || organization.status !== "active") {
         return fail("bad_request", "该组织尚未通过审核或已被停用。");
       }
+      if (organization.claimable) {
+        return fail("bad_request", "待认领组织不能作为发布身份。");
+      }
+
+      const admins = await getOrganizationAdmins([input.organizationId]);
+      const adminIds = new Set(
+        (admins[input.organizationId] ?? []).map((admin) => admin.id),
+      );
+      if (!input.primaryOwnerUserId || !adminIds.has(input.primaryOwnerUserId)) {
+        return fail("bad_request", "请选择该组织的主拥有人。", {
+          primaryOwnerUserId: "请选择组织创始人或管理员作为主拥有人。",
+        });
+      }
+
       ownerOrganizationId = input.organizationId;
+      primaryOwnerUserId = input.primaryOwnerUserId;
     } else {
       ownerUserId = user.authId;
+      primaryOwnerUserId = user.authId;
     }
 
     const supabase = await createSupabaseServerClient();
@@ -110,6 +139,7 @@ export async function createProjectAction(
       short_id: input.shortId,
       owner_user_id: ownerUserId,
       owner_organization_id: ownerOrganizationId,
+      primary_owner_user_id: primaryOwnerUserId,
       created_by: user.authId,
       status_key: intent,
     });
@@ -136,7 +166,7 @@ export async function updateProjectAction(
   formData: FormData,
 ): Promise<ActionResult<void>> {
   try {
-    await actionUser();
+    const user = await actionUser();
     const id = formString(formData, "projectId");
     if (!id) return fail("bad_request", "缺少项目 ID。");
 
@@ -155,36 +185,58 @@ export async function updateProjectAction(
       iconUrl: formString(formData, "iconUrl"),
       coverUrl: formString(formData, "coverUrl"),
       promoImages: formString(formData, "promoImages"),
-      statusKey: formString(formData, "statusKey") || "normal",
+      primaryOwnerUserId: formString(formData, "primaryOwnerUserId"),
+      statusKey: formString(formData, "statusKey"),
     });
 
     const supabase = await createSupabaseServerClient();
 
-    const { data: status } = await supabase
-      .from("project_statuses")
-      .select("key, owner_settable, is_active")
-      .eq("key", input.statusKey)
-      .maybeSingle();
+    const { data: current, error: currentError } = await supabase
+      .from("projects")
+      .select("status_key, primary_owner_user_id")
+      .eq("id", id)
+      .maybeSingle<{ status_key: string; primary_owner_user_id: string | null }>();
 
-    if (!status) return fail("bad_request", "未知的项目状态。");
-    if (!status.owner_settable || !status.is_active) {
-      return fail("forbidden", "该状态只能由管理员设置。");
+    if (currentError || !current) return fail("not_found", "没有找到该项目。");
+
+    let nextStatusKey = current.status_key;
+    if (input.statusKey) {
+      const { data: status } = await supabase
+        .from("project_statuses")
+        .select("key, owner_settable, is_active")
+        .eq("key", input.statusKey)
+        .maybeSingle();
+
+      if (!status) return fail("bad_request", "未知的项目状态。");
+      if (status.is_active && (status.owner_settable || user.profile.role === "admin")) {
+        nextStatusKey = input.statusKey;
+      }
     }
 
-    const { error } = await supabase
-      .from("projects")
-      .update({
-        ...basePayload(input),
-        status_key: input.statusKey,
-      })
-      .eq("id", id);
+    const patch: Record<string, unknown> = {
+      ...basePayload(input),
+      status_key: nextStatusKey,
+    };
+
+    // Ownership itself is immutable from this form; administrators may
+    // reassign the primary owner on organization projects.
+    if (
+      user.profile.role === "admin" &&
+      input.primaryOwnerUserId &&
+      input.primaryOwnerUserId !== current.primary_owner_user_id
+    ) {
+      patch.primary_owner_user_id = input.primaryOwnerUserId;
+    }
+
+    const { error } = await supabase.from("projects").update(patch).eq("id", id);
 
     if (error) return actionFailure(error, "保存失败，请稍后再试。");
 
     revalidatePath("/", "layout");
     revalidatePath("/projects");
-    revalidatePath("/dashboard/projects");
     revalidatePath(`/projects/${formString(formData, "shortId")}`);
+    revalidatePath("/dashboard/projects");
+    revalidatePath(`/dashboard/projects/${id}/edit`);
     return { ok: true, message: "项目已保存。" };
   } catch (error) {
     if (isRedirectError(error)) throw error;
@@ -231,19 +283,153 @@ export async function setProjectStatusAction(formData: FormData): Promise<Action
   }
 }
 
+export async function setProjectReviewStatusAction(
+  formData: FormData,
+): Promise<ActionResult<void>> {
+  try {
+    const admin = await actionAdmin();
+    const input = parseWith(projectReviewSchema, {
+      projectId: formString(formData, "projectId"),
+      reviewStatus: formString(formData, "reviewStatus"),
+      note: formString(formData, "note"),
+    });
+
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("projects")
+      .update({
+        review_status: input.reviewStatus,
+        review_note: input.note || null,
+        reviewed_by: admin.authId,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", input.projectId);
+
+    if (error) return actionFailure(error, "审查状态更新失败。");
+
+    revalidatePath("/", "layout");
+    revalidatePath("/projects");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/dashboard/admin/projects");
+    revalidatePath("/dashboard/projects");
+    return { ok: true, message: "审查状态已更新。" };
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return actionFailure(error, "审查状态更新失败。");
+  }
+}
+
+export async function addProjectMaintainerAction(
+  formData: FormData,
+): Promise<ActionResult<void>> {
+  try {
+    await actionUser();
+    const input = parseWith(projectMaintainerSchema, {
+      projectId: formString(formData, "projectId"),
+      handle: formString(formData, "handle"),
+    });
+
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("add_project_maintainer", {
+      p_project: input.projectId,
+      p_handle: input.handle,
+    });
+
+    if (error) {
+      if (error.code === "P0002") {
+        return fail("not_found", "没有找到该开发者账号，或对方尚未通过开发者认证。");
+      }
+      if (error.code === "42501") {
+        return fail("forbidden", "只有主拥有人或管理员可以添加维护者。");
+      }
+      if (error.code === "22023") {
+        return fail("bad_request", error.message);
+      }
+      return actionFailure(error, "添加维护者失败。");
+    }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/projects");
+    revalidatePath("/dashboard/projects");
+    revalidatePath(`/dashboard/projects/${input.projectId}/edit`);
+    return { ok: true, message: "维护者已添加。" };
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return actionFailure(error, "添加维护者失败。");
+  }
+}
+
+export async function removeProjectMaintainerAction(
+  formData: FormData,
+): Promise<ActionResult<void>> {
+  try {
+    await actionUser();
+    const input = parseWith(projectMaintainerRemoveSchema, {
+      projectId: formString(formData, "projectId"),
+      userId: formString(formData, "userId"),
+    });
+
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("remove_project_maintainer", {
+      p_project: input.projectId,
+      p_user: input.userId,
+    });
+
+    if (error) {
+      if (error.code === "42501") {
+        return fail("forbidden", "只有主拥有人或管理员可以移除维护者。");
+      }
+      return actionFailure(error, "移除维护者失败。");
+    }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/projects");
+    revalidatePath("/dashboard/projects");
+    revalidatePath(`/dashboard/projects/${input.projectId}/edit`);
+    return { ok: true, message: "维护者已移除。" };
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return actionFailure(error, "移除维护者失败。");
+  }
+}
+
 export async function deleteProjectAction(formData: FormData): Promise<ActionResult<void>> {
   try {
-    await actionAdmin();
+    const user = await actionUser();
     const id = formString(formData, "projectId");
     if (!id) return fail("bad_request", "缺少项目 ID。");
 
     const supabase = await createSupabaseServerClient();
+    const { data: project } = await supabase
+      .from("projects")
+      .select("primary_owner_user_id")
+      .eq("id", id)
+      .maybeSingle<{ primary_owner_user_id: string | null }>();
+
+    if (!project) return fail("not_found", "没有找到该项目。");
+    if (
+      user.profile.role !== "admin" &&
+      project.primary_owner_user_id !== user.authId
+    ) {
+      return fail("forbidden", "只有主拥有人或管理员可以删除该项目。");
+    }
+
     const { error } = await supabase.from("projects").delete().eq("id", id);
     if (error) return actionFailure(error, "删除失败。");
 
     revalidatePath("/", "layout");
     revalidatePath("/projects");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/dashboard/admin/projects");
     revalidatePath("/dashboard/projects");
+
+    const redirectTo = formString(formData, "redirectTo");
+    if (redirectTo.startsWith("/") && !redirectTo.startsWith("//")) {
+      redirect(redirectTo);
+    }
+
     return { ok: true, message: "项目已删除。" };
   } catch (error) {
     if (isRedirectError(error)) throw error;

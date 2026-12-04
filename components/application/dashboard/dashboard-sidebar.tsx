@@ -11,20 +11,33 @@ import {
   type ReactNode,
 } from "react";
 import {
+  RiArrowDownSLine,
   RiArrowLeftLine,
   RiCloseLine,
+  RiFolderShield2Line,
   RiLogoutBoxRLine,
   RiSearchLine,
+  RiSettings3Line,
   RiSideBarFill,
+  RiUser3Line,
 } from "@remixicon/react";
 
 import { Avatar } from "@/components/base/avatar/avatar";
 import { Announcement } from "@/components/base/announcement/announcement";
 import { Counter } from "@/components/base/badges/counter";
 import { CloseButton } from "@/components/base/buttons/close-button";
+import {
+  Dropdown,
+  DropdownDivider,
+  DropdownGroup,
+  DropdownItem,
+  DropdownPopover,
+  DropdownTrigger,
+} from "@/components/base/dropdown/dropdown";
 import { Kbd } from "@/components/base/kbd/kbd";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+import { LogoMark } from "@/components/brand/logo";
 import { cx } from "@/utils/cx";
 
 /**
@@ -228,6 +241,7 @@ export function DashboardSidebar({
   const [collapsedState, setCollapsedState] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const searchFieldRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -277,12 +291,7 @@ export function DashboardSidebar({
     return () => window.removeEventListener("keydown", onShortcut);
   }, [activateSearch]);
 
-  const accountLinks = [
-    { key: "site", label: "返回官网", href: "/", icon: RiArrowLeftLine },
-  ];
-
-  return (
-    <aside
+  return (    <aside
       className={cx(
         "flex h-full shrink-0 flex-col justify-between overflow-hidden",
         flat
@@ -297,84 +306,57 @@ export function DashboardSidebar({
         className,
       )}
     >
+      <div className="flex w-full shrink-0 items-center justify-between gap-2 pb-3">
+        <Link
+          href="/dashboard"
+          aria-label="MCDA 控制台"
+          className="flex min-w-0 items-center gap-2 rounded-2xl py-1 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <LogoMark className={collapsed ? "h-4" : "h-6"} />
+          <Collapsible collapsed={collapsed} className="flex-col items-start gap-0">
+            <span className="text-title-3-semibold leading-none text-text-primary">Console</span>
+          </Collapsible>
+        </Link>
+
+        {mobile ? (
+          <button
+            type="button"
+            aria-label="关闭侧边栏"
+            onClick={onClose}
+            className="cursor-pointer p-1 text-foreground-icon-secondary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            <RiCloseLine className="size-5" aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={collapsed ? "展开侧边栏" : "收起侧边栏"}
+            aria-expanded={!collapsed}
+            onClick={() => {
+              if (!collapsedState) deactivateSearch(false);
+              setCollapsedState(!collapsedState);
+            }}
+            className={cx(
+              "cursor-pointer p-1 text-foreground-icon-secondary outline-none transition-transform duration-300 ease-in-out focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+              collapsed && "flex w-9 items-center justify-center",
+            )}
+          >
+            <RiSideBarFill
+              className={cx(
+                "size-5 transition-transform duration-300 ease-in-out",
+                collapsed ? "rtl:-scale-x-100" : "-scale-x-100 rtl:scale-x-100",
+              )}
+              aria-hidden
+            />
+          </button>
+        )}
+      </div>
+
       <div className="-m-2 relative min-h-0 flex-1">
         <div
           onScroll={scrollFade.onScroll}
           className="flex h-full w-full flex-col gap-3 overflow-y-auto p-2 [scrollbar-width:none]"
         >
-        {/* Member card + collapse/close control */}
-        <div
-          className={cx(
-            "flex w-full transition-[gap] duration-300 ease-in-out",
-            collapsed
-              ? "flex-col-reverse items-start justify-center gap-2.5"
-              : "flex-row items-center justify-between",
-          )}
-        >
-          <div
-            className={cx(
-              "-m-2 min-w-0 overflow-hidden p-2 transition-[max-width,opacity,transform] duration-300 ease-in-out",
-              mobile && flat && searchActive
-                ? "max-w-0 scale-95 opacity-0"
-                : "max-w-[206px] scale-100 opacity-100",
-            )}
-          >
-            <Link
-              href="/dashboard/profile"
-              className="flex min-w-0 items-center gap-2.5 rounded-2xl p-2 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              aria-label="我的资料"
-            >
-              <Avatar
-                size="md"
-                src={user.avatarUrl ?? undefined}
-                initials={user.initials}
-                alt={user.displayName}
-              />
-              <Collapsible collapsed={collapsed} className="flex-col items-start gap-0">
-                <span className="max-w-[130px] truncate text-body-medium text-text-primary">
-                  {user.displayName}
-                </span>
-                <span className="max-w-[130px] truncate text-caption-2-regular text-text-tertiary">
-                  @{user.handle} · {user.roleLabel}
-                </span>
-              </Collapsible>
-            </Link>
-          </div>
-
-          {mobile ? (
-            <button
-              type="button"
-              aria-label="关闭侧边栏"
-              onClick={onClose}
-              className="cursor-pointer p-1 text-foreground-icon-secondary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-            >
-              <RiCloseLine className="size-5" aria-hidden />
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-label={collapsed ? "展开侧边栏" : "收起侧边栏"}
-              aria-expanded={!collapsed}
-              onClick={() => {
-                if (!collapsedState) deactivateSearch(false);
-                setCollapsedState(!collapsedState);
-              }}
-              className={cx(
-                "cursor-pointer p-1 text-foreground-icon-secondary outline-none transition-transform duration-300 ease-in-out focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                collapsed && "flex w-9 items-center justify-center",
-              )}
-            >
-              <RiSideBarFill
-                className={cx(
-                  "size-5 transition-transform duration-300 ease-in-out",
-                  collapsed ? "rtl:-scale-x-100" : "-scale-x-100 rtl:scale-x-100",
-                )}
-                aria-hidden
-              />
-            </button>
-          )}
-        </div>
-
         <div className="flex w-full flex-col gap-3">
           {/* Quick search filters the navigation */}
           {!flat &&
@@ -441,26 +423,6 @@ export function DashboardSidebar({
           >
             <NavRows items={items} query={query} selected={selected} collapsed={collapsed} />
           </nav>
-          {announcement && !collapsed ? (
-            <div className="flex flex-col gap-2 px-0.5">
-              <Announcement
-                title={announcement.title}
-                description={announcement.description ?? undefined}
-                actionLabel="查看公告"
-                onAction={() => router.push(announcement.href)}
-                dismissible
-                closeLabel="关闭公告"
-              />
-              {isAdmin ? (
-                <Link
-                  href="/dashboard/admin/posts/new"
-                  className="px-2 text-caption-1-medium text-accent-500 hover:underline"
-                >
-                  管理公告与变更
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
         </div>
         </div>
         <ScrollFade
@@ -469,45 +431,131 @@ export function DashboardSidebar({
         />
       </div>
 
-      <div className="flex w-full shrink-0 flex-col gap-3">
-        {showThemeToggle &&
-          (collapsed ? (
-            <ThemeToggle collapsed />
-          ) : (
-            <ThemeToggle
-              appearance="sidebar-segmented"
-              className={flat ? "!bg-background-secondary-default" : undefined}
+      <div className="flex w-full shrink-0 flex-col gap-3 pt-3">
+        {announcement && !collapsed ? (
+          <div className="flex flex-col gap-2 px-0.5">
+            <Announcement
+              title={announcement.title}
+              description={announcement.description ?? undefined}
+              actionLabel="查看公告"
+              onAction={() => router.push(announcement.href)}
+              dismissible
+              closeLabel="关闭公告"
             />
-          ))}
+            {isAdmin ? (
+              <Link
+                href="/dashboard/admin/posts/new"
+                className="px-2 text-caption-1-medium text-accent-500 hover:underline"
+              >
+                管理公告与变更
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
 
-        <nav aria-label="账号与站点" className="flex w-full flex-col gap-1">
-          {accountLinks.map((link) => (
-            <NavItem
-              key={link.key}
-              icon={link.icon}
-              label={link.label}
-              href={link.href}
-              collapsed={collapsed}
+        <Dropdown isOpen={menuOpen} onOpenChange={setMenuOpen}>
+          <DropdownTrigger
+            aria-label="账号菜单"
+            className={cx(
+              "flex items-center gap-2 rounded-2lg p-2 text-start transition-colors",
+              "hover:bg-background-secondary-hover",
+              collapsed ? "w-9 justify-center" : "w-full",
+            )}
+          >
+            <Avatar
+              size="md"
+              src={user.avatarUrl ?? undefined}
+              initials={user.initials}
+              alt={user.displayName}
             />
-          ))}
-          <form action="/auth/signout" method="post" className="w-full">
-            <button
-              type="submit"
-              aria-label="退出登录"
-              title={collapsed ? "退出登录" : undefined}
-              className={cx(
-                "flex items-center gap-2 rounded-2lg p-2 text-start outline-none transition-colors",
-                "hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                collapsed ? "w-9 justify-center" : "w-full",
-              )}
-            >
-              <RiLogoutBoxRLine className="size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
-              <Collapsible collapsed={collapsed}>
-                <span className="text-body-medium whitespace-nowrap text-text-secondary">退出登录</span>
-              </Collapsible>
-            </button>
-          </form>
-        </nav>
+            <Collapsible collapsed={collapsed} className="min-w-0 flex-1 flex-col items-start gap-0">
+              <span className="max-w-[140px] truncate text-body-medium text-text-primary">
+                {user.displayName}
+              </span>
+              <span className="max-w-[140px] truncate text-caption-2-regular text-text-tertiary">
+                @{user.handle} · {user.roleLabel}
+              </span>
+            </Collapsible>
+            <Collapsible collapsed={collapsed}>
+              <RiArrowDownSLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+            </Collapsible>
+          </DropdownTrigger>
+
+          <DropdownPopover
+            aria-label="账号菜单"
+            placement="top start"
+            className="w-[260px]"
+          >
+            <DropdownGroup label="账号">
+              <DropdownItem
+                onSelect={() => {
+                  setMenuOpen(false);
+                  if (mobile) onClose?.();
+                  router.push("/dashboard/profile");
+                }}
+              >
+                <RiUser3Line className="size-5 text-foreground-icon-secondary" aria-hidden />
+                <span className="text-body-medium text-text-secondary">我的资料</span>
+              </DropdownItem>
+              <DropdownItem
+                onSelect={() => {
+                  setMenuOpen(false);
+                  if (mobile) onClose?.();
+                  router.push("/dashboard/account");
+                }}
+              >
+                <RiSettings3Line className="size-5 text-foreground-icon-secondary" aria-hidden />
+                <span className="text-body-medium text-text-secondary">账号设置</span>
+              </DropdownItem>
+              {isAdmin ? (
+                <DropdownItem
+                  onSelect={() => {
+                    setMenuOpen(false);
+                    if (mobile) onClose?.();
+                    router.push("/dashboard/admin");
+                  }}
+                >
+                  <RiFolderShield2Line
+                    className="size-5 text-foreground-icon-secondary"
+                    aria-hidden
+                  />
+                  <span className="text-body-medium text-text-secondary">管理后台</span>
+                </DropdownItem>
+              ) : null}
+            </DropdownGroup>
+
+            <DropdownDivider />
+
+            {showThemeToggle ? <ThemeToggle className="w-full" /> : null}
+
+            <DropdownDivider />
+
+            <DropdownGroup>
+              <DropdownItem
+                onSelect={() => {
+                  setMenuOpen(false);
+                  if (mobile) onClose?.();
+                  router.push("/");
+                }}
+              >
+                <RiArrowLeftLine className="size-5 text-foreground-icon-secondary" aria-hidden />
+                <span className="text-body-medium text-text-secondary">返回官网</span>
+              </DropdownItem>
+              <form action="/auth/signout" method="post">
+                <button
+                  type="submit"
+                  className="flex w-full items-center gap-2 rounded-2lg p-2 text-start text-body-medium text-text-secondary transition-colors hover:bg-background-secondary-hover"
+                >
+                  <RiLogoutBoxRLine
+                    className="size-5 text-foreground-icon-secondary"
+                    aria-hidden
+                  />
+                  退出登录
+                </button>
+              </form>
+            </DropdownGroup>
+          </DropdownPopover>
+        </Dropdown>
       </div>
     </aside>
   );

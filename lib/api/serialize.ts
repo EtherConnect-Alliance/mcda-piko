@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { OPEN_SOURCE_LABELS, POST_CATEGORY_LABELS } from "@/lib/constants";
+import { OPEN_SOURCE_LABELS, POST_CATEGORY_LABELS, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { absoluteUrl } from "@/lib/format";
 import { excerpt } from "@/lib/text";
 import type {
@@ -46,6 +46,18 @@ function ownerOf(project: ProjectJoined): ApiProjectSummary["owner"] {
   return null;
 }
 
+function primaryOwnerOf(project: ProjectJoined): ApiProjectSummary["primaryOwner"] {
+  const profile = project.primary_owner;
+  if (!profile) return null;
+  return {
+    kind: "user",
+    handle: profile.handle,
+    displayName: profile.display_name,
+    avatarUrl: profile.avatar_url,
+    url: absoluteUrl(`/members/${profile.handle}`),
+  };
+}
+
 export function serializeProjectSummary(project: ProjectJoined): ApiProjectSummary {
   return {
     shortId: project.short_id,
@@ -55,6 +67,11 @@ export function serializeProjectSummary(project: ProjectJoined): ApiProjectSumma
     status: project.status
       ? { key: project.status.key, label: project.status.label, tone: project.status.tone }
       : null,
+    reviewStatus: {
+      key: project.review_status,
+      label:
+        REVIEW_STATUS_LABELS[project.review_status] ?? project.review_status,
+    },
     openSource: project.open_source,
     openSourceLabel: OPEN_SOURCE_LABELS[project.open_source],
     license: project.license,
@@ -62,6 +79,7 @@ export function serializeProjectSummary(project: ProjectJoined): ApiProjectSumma
     coverUrl: project.cover_url,
     summary: excerpt(project.readme, 200),
     owner: ownerOf(project),
+    primaryOwner: primaryOwnerOf(project),
     createdAt: project.created_at,
     updatedAt: project.updated_at,
     publishedAt: project.published_at,
@@ -136,6 +154,7 @@ export function serializePost(post: PostJoined): ApiPostSummary {
     excerpt: post.excerpt || excerpt(post.content, 160),
     coverUrl: post.cover_url,
     pinned: post.pinned,
+    showOnDashboard: post.show_on_dashboard,
     publishedAt: post.published_at,
     url: absoluteUrl(`/blog/${post.slug}`),
   };

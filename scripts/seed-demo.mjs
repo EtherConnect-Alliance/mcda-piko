@@ -257,8 +257,9 @@ async function main() {
       `insert into public.projects (
          short_id,name,short_name,type_key,owner_user_id,owner_organization_id,
          created_by,icon_url,cover_url,readme,open_source,license,
-         website_url,docs_url,copyright_text,privacy_url,terms_url,status_key
-       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+         website_url,docs_url,copyright_text,privacy_url,terms_url,status_key,
+         primary_owner_user_id,review_status
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
        on conflict do nothing`,
       [
         project.id,
@@ -279,13 +280,15 @@ async function main() {
         `${base}/privacy`,
         `${base}/terms`,
         project.status,
+        project.owner === "user" ? devId : orgUserId,
+        "verified",
       ],
     );
   }
 
   await client.query(
-    `insert into public.posts (slug,title,category,excerpt,content,status,pinned,author_id)
-     values ($1,$2,'announcement',$3,$4,'published',true,$5)
+    `insert into public.posts (slug,title,category,excerpt,content,status,pinned,show_on_dashboard,author_id)
+     values ($1,$2,'announcement',$3,$4,'published',true,true,$5)
      on conflict do nothing`,
     [
       "mcda-roadmap",

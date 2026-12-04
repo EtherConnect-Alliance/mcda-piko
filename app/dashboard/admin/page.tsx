@@ -17,11 +17,41 @@ export default async function AdminHomePage() {
   const pendingOrganizations = organizations.filter((organization) => organization.status === "pending");
 
   const cards = [
-    { label: "待审核开发者", value: counts.pendingApplications, href: "/dashboard/admin/applications" },
-    { label: "待审核组织", value: counts.pendingOrganizations, href: "/dashboard/admin/organizations" },
-    { label: "待审核认领", value: counts.pendingClaims, href: "/dashboard/admin/claims" },
-    { label: "被屏蔽项目", value: counts.blockedProjects, href: "/dashboard/admin/projects" },
-    { label: "注册账号", value: counts.users, href: "/dashboard/admin/users" },
+    {
+      label: "待审核开发者",
+      value: counts.pendingApplications,
+      href: "/dashboard/admin/users?tab=applications",
+    },
+    {
+      label: "待审核组织",
+      value: counts.pendingOrganizations,
+      href: "/dashboard/admin/organizations",
+    },
+    {
+      label: "待处理认领",
+      value: counts.pendingClaims,
+      href: "/dashboard/admin/projects?tab=claims",
+    },
+    {
+      label: "待审查项目",
+      value: counts.pendingProjectReviews,
+      href: "/dashboard/admin/projects?review=pending",
+    },
+    {
+      label: "被屏蔽项目",
+      value: counts.blockedProjects,
+      href: "/dashboard/admin/projects?status=blocked",
+    },
+    {
+      label: "注册账号",
+      value: counts.users,
+      href: "/dashboard/admin/users",
+    },
+    {
+      label: "评优活动",
+      value: counts.awards,
+      href: "/dashboard/admin/awards",
+    },
   ];
 
   return (
@@ -50,7 +80,7 @@ export default async function AdminHomePage() {
         <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-title-3-semibold text-text-primary">待审核开发者</h2>
-            <ButtonLink href="/dashboard/admin/applications" variant="ghost" size="small">
+            <ButtonLink href="/dashboard/admin/users?tab=applications" variant="ghost" size="small">
               全部
             </ButtonLink>
           </div>

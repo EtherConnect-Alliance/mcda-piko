@@ -10,12 +10,12 @@ import { Carousel, CarouselItem } from "@/components/base/carousel/carousel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ClaimPanel } from "@/components/claims/claim-panel";
 import { ProjectReadme } from "@/components/projects/project-readme";
-import { OPEN_SOURCE_CHIP, OPEN_SOURCE_LABELS } from "@/lib/constants";
+import { OPEN_SOURCE_CHIP, OPEN_SOURCE_LABELS, REVIEW_PENDING_NOTICE, REVIEW_STATUS_CHIP, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
 import { formatDateTime, initials } from "@/lib/format";
 import { getMyOrganizations } from "@/lib/queries/organizations";
 import { hasPendingClaimApplication } from "@/lib/queries/claims";
-import { getProjectByShortId } from "@/lib/queries/projects";
+import { getProjectByShortId, getProjectMaintainers } from "@/lib/queries/projects";
 import { excerpt } from "@/lib/text";
 
 type Params = { shortId: string };
@@ -47,10 +47,15 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
   if (!project) notFound();
 
   const user = await getCurrentUser();
+  const maintainers = await getProjectMaintainers(project.id);
   let canManage = isAdmin(user);
 
   if (user && !canManage) {
     if (project.owner_user_id === user.authId) {
+      canManage = true;
+    } else if (project.primary_owner_user_id === user.authId) {
+      canManage = true;
+    } else if (maintainers.some((maintainer) => maintainer.user_id === user.authId)) {
       canManage = true;
     } else if (project.owner_organization_id) {
       const memberships = await getMyOrganizations(user.authId);
@@ -77,13 +82,33 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
     : false;
 
   const statusKey = project.status?.key ?? "normal";
-  const ownerName = project.owner_org?.name ?? project.owner_user?.display_name ?? "待认领";
-  const ownerHref = project.owner_org
-    ? `/organizations/${project.owner_org.slug}`
-    : project.owner_user
-      ? `/members/${project.owner_user.handle}`
+  const publisher = project.owner_org
+    ? {
+        name: project.owner_org.name,
+        href: `/organizations/${project.owner_org.slug}`,
+        icon: project.owner_org.icon_url,
+      }
+    : project.primary_owner
+      ? {
+          name: project.primary_owner.display_name,
+          href: `/members/${project.primary_owner.handle}`,
+          icon: project.primary_owner.avatar_url,
+        }
+      : project.owner_user
+        ? {
+            name: project.owner_user.display_name,
+            href: `/members/${project.owner_user.handle}`,
+            icon: project.owner_user.avatar_url,
+          }
+        : null;
+  const maintainer = project.primary_owner ?? project.owner_user;
+  const maintainerName = maintainer?.display_name ?? project.owner_org?.name ?? "待认领";
+  const maintainerHref = maintainer
+    ? `/members/${maintainer.handle}`
+    : project.owner_org
+      ? `/organizations/${project.owner_org.slug}`
       : null;
-  const ownerIcon = project.owner_org?.icon_url ?? project.owner_user?.avatar_url ?? null;
+  const maintainerIcon = maintainer?.avatar_url ?? project.owner_org?.icon_url ?? null;
 
   return (
     <div>
@@ -117,6 +142,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
                   {project.status ? (
                     <StatusChip label={project.status.label} tone={project.status.tone} variant="bold" />
                   ) : null}
+                  <StatusChip
+                    label={REVIEW_STATUS_LABELS[project.review_status]}
+                    tone={REVIEW_STATUS_CHIP[project.review_status]}
+                    variant="bold"
+                  />
                   {project.type ? <Chip color="neutral">{project.type.label}</Chip> : null}
                   <Chip color={OPEN_SOURCE_CHIP[project.open_source]}>
                     {OPEN_SOURCE_LABELS[project.open_source]}
@@ -128,12 +158,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
                   ) : (
                     <>
                       由{" "}
-                      {ownerHref ? (
-                        <Link href={ownerHref} className="text-accent-500 hover:underline">
-                          {ownerName}
+                      {publisher?.href ? (
+                        <Link href={publisher.href} className="text-accent-500 hover:underline">
+                          {publisher.name}
                         </Link>
                       ) : (
-                        ownerName
+                        publisher?.name ?? "待认领"
                       )}{" "}
                       发布
                     </>
@@ -169,6 +199,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
       </section>
 
       <div className="mx-auto max-w-7xl px-6 py-8 sm:py-10">
+        {project.review_status === "pending" ? (
+          <div className="mb-6 rounded-2xl border border-status-yellow-text/30 bg-status-yellow-background px-4 py-3 text-body-2-regular leading-relaxed text-status-yellow-text">
+            {REVIEW_PENDING_NOTICE}
+          </div>
+        ) : null}
         {statusKey === "delisted" ? (
           <div className="mb-6 rounded-2xl border border-status-yellow-text/30 bg-status-yellow-background px-4 py-3 text-body-2-regular text-status-yellow-text">
             该项目已由作者下架，目录中不再展示，详情页仅作留档。
@@ -229,27 +264,61 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
               <h2 className="text-title-3-semibold text-text-primary">维护者</h2>
               <div className="mt-3 flex items-center gap-3">
                 <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-background-secondary-default text-caption-1-semibold text-text-tertiary">
-                  {ownerIcon ? (
-                    <img src={ownerIcon} alt="" className="size-full object-cover" loading="lazy" />
+                  {maintainerIcon ? (
+                    <img src={maintainerIcon} alt="" className="size-full object-cover" loading="lazy" />
                   ) : (
-                    initials(ownerName)
+                    initials(maintainerName)
                   )}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-body-medium text-text-primary">
-                    {ownerHref ? (
-                      <Link href={ownerHref} className="hover:text-accent-500">
-                        {ownerName}
+                    {maintainerHref ? (
+                      <Link href={maintainerHref} className="hover:text-accent-500">
+                        {maintainerName}
                       </Link>
                     ) : (
-                      ownerName
+                      maintainerName
                     )}
                   </p>
                   <p className="text-caption-2-regular text-text-tertiary">
-                    {project.claimable ? "尚未绑定账户" : project.owner_org ? "组织项目" : "个人项目"}
+                    {project.claimable
+                      ? "尚未绑定账户"
+                      : project.owner_org
+                        ? "主拥有人 · 组织项目"
+                        : "个人项目"}
                   </p>
                 </div>
               </div>
+              {project.owner_org ? (
+                <p className="mt-3 text-caption-2-regular text-text-tertiary">
+                  所属组织：
+                  <Link
+                    href={`/organizations/${project.owner_org.slug}`}
+                    className="text-accent-500 hover:underline"
+                  >
+                    {project.owner_org.name}
+                  </Link>
+                </p>
+              ) : null}
+              {maintainers.length > 0 ? (
+                <div className="mt-3 border-t border-separator-border pt-3">
+                  <p className="text-caption-2-regular text-text-tertiary">协作维护者</p>
+                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                    {maintainers.map((maintainer) =>
+                      maintainer.profile ? (
+                        <li key={maintainer.user_id}>
+                          <Link
+                            href={`/members/${maintainer.profile.handle}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-background-secondary-default px-2 py-0.5 text-caption-2-medium text-text-secondary hover:text-accent-500"
+                          >
+                            {maintainer.profile.display_name}
+                          </Link>
+                        </li>
+                      ) : null,
+                    )}
+                  </ul>
+                </div>
+              ) : null}
               <p className="mt-3 text-caption-2-regular leading-relaxed text-text-tertiary">
                 {project.claimable
                   ? "认领审核通过后，申请人将成为项目维护者。"
@@ -271,6 +340,15 @@ export default async function ProjectDetailPage({ params }: { params: Promise<Pa
                 <div className="flex items-start justify-between gap-3">
                   <dt className="text-text-tertiary">协议</dt>
                   <dd className="text-end text-text-primary">{project.license}</dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-text-tertiary">审查状态</dt>
+                  <dd>
+                    <StatusChip
+                      label={REVIEW_STATUS_LABELS[project.review_status]}
+                      tone={REVIEW_STATUS_CHIP[project.review_status]}
+                    />
+                  </dd>
                 </div>
                 <div className="flex items-start justify-between gap-3">
                   <dt className="text-text-tertiary">首次发布</dt>

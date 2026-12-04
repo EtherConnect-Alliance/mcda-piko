@@ -157,7 +157,23 @@ export const projectCreateSchema = z.object({
 
 export const projectUpdateSchema = projectCreateSchema
   .omit({ shortId: true, ownerKind: true, organizationId: true, confirmRights: true })
-  .extend({ statusKey: z.string().trim().min(2).max(40) });
+  .extend({ statusKey: z.string().trim().max(40).default("") });
+
+export const projectReviewSchema = z.object({
+  projectId: z.string().uuid(),
+  reviewStatus: z.enum(["pending", "verified", "certified"]),
+  note: z.string().trim().max(300).optional().default(""),
+});
+
+export const projectMaintainerSchema = z.object({
+  projectId: z.string().uuid(),
+  handle: handleSchema,
+});
+
+export const projectMaintainerRemoveSchema = z.object({
+  projectId: z.string().uuid(),
+  userId: z.string().uuid(),
+});
 
 export const projectStatusSchema = z.object({
   projectId: z.string().uuid(),
@@ -179,7 +195,31 @@ export const postSchema = z.object({
   content: z.string().trim().min(20, "正文至少 20 个字符").max(200000),
   coverUrl: optionalUrl.optional().default(""),
   pinned: z.boolean().optional().default(false),
+  showOnDashboard: z.boolean().optional().default(false),
   status: z.enum(["draft", "published"]).default("draft"),
+});
+
+const awardNames = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") return value;
+    return value
+      .split(/\r?\n/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  },
+  z
+    .array(z.string().min(1, "奖项名称不能为空").max(60, "单个奖项名称最多 60 个字符"))
+    .min(1, "请至少填写一个奖项名称")
+    .max(20, "最多 20 个奖项名称"),
+);
+
+export const awardSchema = z.object({
+  name: z.string().trim().min(2, "名称至少 2 个字符").max(80, "名称最多 80 个字符"),
+  type: z.enum(["internal", "open"]),
+  status: z.enum(["upcoming", "registration", "judging", "announced", "hidden", "unpublished"]),
+  votingEnabled: z.boolean().optional().default(false),
+  awardNames,
+  description: z.string().trim().max(1000, "描述最多 1000 个字符").optional().default(""),
 });
 
 export const projectTypeSchema = z.object({
@@ -239,6 +279,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
 export type PostInput = z.infer<typeof postSchema>;
+export type AwardInput = z.infer<typeof awardSchema>;
 
 export function fieldErrorsFrom(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseListQuery } from "@/lib/api/params.ts";
-import { claimApplicationSchema, completeProfileSchema, projectCreateSchema, registerSchema } from "@/lib/validation.ts";
+import {
+  awardSchema,
+  claimApplicationSchema,
+  completeProfileSchema,
+  postSchema,
+  projectCreateSchema,
+  projectReviewSchema,
+  registerSchema,
+} from "@/lib/validation.ts";
 
 test("parseListQuery applies defaults", () => {
   const result = parseListQuery(new URL("https://mcda.test/api/v1/projects"));
@@ -107,4 +115,59 @@ test("claim target type and project owner modes stay explicit", () => {
   assert.equal(projectCreateSchema.shape.ownerKind.safeParse("organization").success, true);
   assert.equal(projectCreateSchema.shape.organizationId.safeParse("").success, true);
   assert.equal(projectCreateSchema.shape.organizationId.safeParse("not-a-uuid").success, false);
+  assert.equal(
+    projectCreateSchema.shape.primaryOwnerUserId.safeParse("4b5ee46f-0a63-4f0f-b19a-f49333a06a65")
+      .success,
+    true,
+  );
+});
+
+test("award names are parsed from newline text with bounds", () => {
+  const base = {
+    name: "2026 年度评优",
+    type: "internal",
+    status: "upcoming",
+    awardNames: "年度优秀启动器\n年度新锐开发者",
+  };
+  const parsed = awardSchema.safeParse(base);
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.deepEqual(parsed.data.awardNames, ["年度优秀启动器", "年度新锐开发者"]);
+  }
+  assert.equal(awardSchema.safeParse({ ...base, awardNames: "" }).success, false);
+  assert.equal(
+    awardSchema.safeParse({ ...base, awardNames: Array(21).fill("奖项").join("\n") }).success,
+    false,
+  );
+  assert.equal(awardSchema.safeParse({ ...base, status: "unknown" }).success, false);
+  assert.equal(awardSchema.safeParse({ ...base, type: "unknown" }).success, false);
+});
+
+test("project review status is limited to the three public states", () => {
+  const projectId = "4b5ee46f-0a63-4f0f-b19a-f49333a06a65";
+  assert.equal(
+    projectReviewSchema.safeParse({ projectId, reviewStatus: "pending", note: "" }).success,
+    true,
+  );
+  assert.equal(
+    projectReviewSchema.safeParse({ projectId, reviewStatus: "certified" }).success,
+    true,
+  );
+  assert.equal(
+    projectReviewSchema.safeParse({ projectId, reviewStatus: "unknown" }).success,
+    false,
+  );
+});
+
+test("posts expose the dashboard announcement flag with a safe default", () => {
+  const base = {
+    title: "测试公告",
+    category: "announcement",
+    content: "这是一段用于验证公告校验的正文内容，至少二十个字符。",
+    status: "published",
+  };
+  const parsed = postSchema.safeParse(base);
+  assert.equal(parsed.success, true);
+  if (parsed.success) assert.equal(parsed.data.showOnDashboard, false);
+  assert.equal(postSchema.safeParse({ ...base, showOnDashboard: true }).success, true);
 });

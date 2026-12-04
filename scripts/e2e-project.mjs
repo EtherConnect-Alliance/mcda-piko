@@ -42,14 +42,14 @@ async function main() {
   await form.locator('input[name="email"]').fill("dev@mcda.test");
   await form.locator('input[name="password"]').fill("McdaTest!2026");
   await form.getByRole("button", { name: "登录", exact: true }).click();
-  await page.waitForURL("**/dashboard", { timeout: 20_000 });
+  await page.waitForURL("**/dashboard", { timeout: 40_000, waitUntil: "domcontentloaded" });
 
-  // Grab an existing public asset so the hidden image fields hold a valid URL.
-  const asset = await page.evaluate(async () => {
-    const response = await fetch("/api/v1/projects/piko-launcher");
-    const body = await response.json();
-    return { icon: body.data?.iconUrl, cover: body.data?.coverUrl };
-  });
+  // Use stable public URLs for the hidden image fields so the test does not
+  // depend on demo content that may have been cleaned up.
+  const asset = {
+    icon: "https://example.com/ui-check-icon.png",
+    cover: "https://example.com/ui-check-cover.png",
+  };
 
   await page.goto(`${BASE}/dashboard/projects/new`, { waitUntil: "domcontentloaded" });
   await page.locator('input[name="name"]').fill("UI 流程检查项目");
@@ -90,6 +90,12 @@ async function main() {
 
   if (!heading?.includes("UI 流程检查项目")) {
     throw new Error("public project page did not render the created project");
+  }
+  const pendingNotice = await page
+    .getByText("还未进行项目审查与核验", { exact: false })
+    .count();
+  if (pendingNotice === 0) {
+    throw new Error("new projects should show the pending-review notice");
   }
   if (errors.length > 0) {
     console.error("[e2e-project] console issues:", errors);

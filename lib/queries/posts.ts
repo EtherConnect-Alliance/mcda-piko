@@ -75,6 +75,7 @@ export async function getLatestAnnouncement(): Promise<{
     .from("posts")
     .select("slug,title,excerpt")
     .eq("status", "published")
+    .eq("show_on_dashboard", true)
     .in("category", ["announcement", "change"])
     .order("pinned", { ascending: false })
     .order("published_at", { ascending: false })

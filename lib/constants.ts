@@ -59,6 +59,51 @@ export const OPEN_SOURCE_CHIP = {
   closed: "neutral",
 } as const;
 
+export const REVIEW_STATUS_LABELS = {
+  pending: "待审查",
+  verified: "已核验",
+  certified: "联盟认证",
+} as const;
+
+export const REVIEW_STATUS_CHIP = {
+  pending: "yellow",
+  verified: "lime",
+  certified: "blue",
+} as const;
+
+export const REVIEW_PENDING_NOTICE =
+  "该项目由已认证的开发者提交，但是 MCDA 还未进行项目审查与核验，短期内不建议使用该项目。";
+
+export const AWARD_TYPE_LABELS = {
+  internal: "内部评选",
+  open: "报名评选",
+} as const;
+
+export const AWARD_STATUS_LABELS = {
+  upcoming: "即将开始",
+  registration: "接受报名",
+  judging: "正在评选",
+  announced: "公示",
+  hidden: "隐藏",
+  unpublished: "未发布",
+} as const;
+
+export const AWARD_STATUS_CHIP = {
+  upcoming: "cyan",
+  registration: "lime",
+  judging: "yellow",
+  announced: "blue",
+  hidden: "neutral",
+  unpublished: "gray",
+} as const;
+
+export const PUBLIC_AWARD_STATUSES = [
+  "upcoming",
+  "registration",
+  "judging",
+  "announced",
+] as const;
+
 export const POST_CATEGORY_LABELS = {
   announcement: "公告",
   change: "变更记录",

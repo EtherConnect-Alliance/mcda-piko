@@ -1,11 +1,13 @@
 -- Administrator-created unclaimed projects/organizations and audited claims.
 
 alter table public.organizations
-  add column claimable boolean not null default false;
+  add column if not exists claimable boolean not null default false;
 
 alter table public.organizations
   alter column founder_id drop not null;
 
+alter table public.organizations
+  drop constraint if exists organizations_claimable_founder;
 alter table public.organizations
   add constraint organizations_claimable_founder
   check (
@@ -14,7 +16,7 @@ alter table public.organizations
   );
 
 alter table public.projects
-  add column claimable boolean not null default false;
+  add column if not exists claimable boolean not null default false;
 
 alter table public.projects drop constraint projects_owner_exactly_one;
 alter table public.projects
@@ -24,7 +26,7 @@ alter table public.projects
     or (not claimable and num_nonnulls(owner_user_id, owner_organization_id) = 1)
   );
 
-create table public.claim_applications (
+create table if not exists public.claim_applications (
   id uuid primary key default gen_random_uuid(),
   target_type text not null check (target_type in ('project', 'organization')),
   project_id uuid references public.projects (id) on delete cascade,
@@ -47,15 +49,15 @@ create table public.claim_applications (
   )
 );
 
-create unique index claim_applications_one_pending_project
+create unique index if not exists claim_applications_one_pending_project
   on public.claim_applications (project_id, applicant_id)
   where status = 'pending' and project_id is not null;
-create unique index claim_applications_one_pending_organization
+create unique index if not exists claim_applications_one_pending_organization
   on public.claim_applications (organization_id, applicant_id)
   where status = 'pending' and organization_id is not null;
-create index claim_applications_status_created_idx
+create index if not exists claim_applications_status_created_idx
   on public.claim_applications (status, created_at desc);
-create index claim_applications_applicant_idx
+create index if not exists claim_applications_applicant_idx
   on public.claim_applications (applicant_id, status, created_at desc);
 
 -- Ownership and claimability remain privileged even if a form is tampered with.
@@ -388,6 +390,7 @@ end;
 $$;
 
 alter table public.claim_applications enable row level security;
+drop policy if exists claim_applications_select on public.claim_applications;
 create policy claim_applications_select on public.claim_applications
   for select to authenticated
   using (applicant_id = auth.uid() or public.is_admin());

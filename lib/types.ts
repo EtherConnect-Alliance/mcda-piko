@@ -8,6 +8,15 @@ export type ApplicationStatus = "pending" | "approved" | "rejected";
 export type ClaimTargetType = "project" | "organization";
 export type InvitationStatus = "pending" | "accepted" | "declined" | "revoked" | "expired";
 export type ProjectDetailVisibility = "public" | "owner" | "admin";
+export type ProjectReviewStatus = "pending" | "verified" | "certified";
+export type AwardType = "internal" | "open";
+export type AwardStatus =
+  | "upcoming"
+  | "registration"
+  | "judging"
+  | "announced"
+  | "hidden"
+  | "unpublished";
 
 export interface ProfileLink {
   label: string;
@@ -137,6 +146,10 @@ export interface ProjectRow {
   terms_url: string;
   status_key: string;
   status_note: string | null;
+  review_status: ProjectReviewStatus;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
   sort_rank: number;
   published_at: string | null;
   created_at: string;
@@ -153,6 +166,20 @@ export interface ProjectStatusEventRow {
   created_at: string;
 }
 
+export interface ProjectMaintainerRow {
+  project_id: string;
+  user_id: string;
+  added_by: string | null;
+  created_at: string;
+}
+
+export interface ProjectMaintainerView extends ProjectMaintainerRow {
+  profile: Pick<
+    ProfileRow,
+    "id" | "handle" | "display_name" | "avatar_url" | "role" | "status"
+  > | null;
+}
+
 export interface PostRow {
   id: string;
   slug: string;
@@ -163,6 +190,7 @@ export interface PostRow {
   cover_url: string | null;
   status: PostStatus;
   pinned: boolean;
+  show_on_dashboard: boolean;
   author_id: string;
   published_at: string | null;
   created_at: string;
@@ -213,4 +241,17 @@ export interface OrganizationWithCounts extends OrganizationRow {
 
 export interface PostJoined extends PostRow {
   author: Pick<ProfileRow, "handle" | "display_name" | "avatar_url"> | null;
+}
+
+export interface AwardRow {
+  id: string;
+  name: string;
+  type: AwardType;
+  status: AwardStatus;
+  voting_enabled: boolean;
+  award_names: string[];
+  description: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
 }

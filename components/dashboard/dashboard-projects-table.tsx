@@ -14,7 +14,7 @@ import {
 import { ToastActionForm } from "@/components/forms/toast-action-form";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { StatusChip } from "@/components/ui/status-chip";
-import { OPEN_SOURCE_LABELS } from "@/lib/constants";
+import { OPEN_SOURCE_LABELS, REVIEW_STATUS_CHIP, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { setProjectStatusAction } from "@/lib/actions/projects";
 import type { ProjectJoined } from "@/lib/types";
@@ -57,11 +57,26 @@ export function DashboardProjectsTable({ projects }: { projects: ProjectJoined[]
                   ) : null}
                 </div>
               </TableCell>
-              <TableCell>{project.owner_org?.name ?? "个人项目"}</TableCell>
               <TableCell>
-                {project.status ? (
-                  <StatusChip label={project.status.label} tone={project.status.tone} />
-                ) : null}
+                <div className="min-w-28">
+                  <p className="text-body-2-regular text-text-primary">
+                    {project.owner_org?.name ?? "个人项目"}
+                  </p>
+                  <p className="text-caption-2-regular text-text-tertiary">
+                    主拥有人：{project.primary_owner?.display_name ?? "未设置"}
+                  </p>
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap gap-1.5">
+                  <StatusChip
+                    label={REVIEW_STATUS_LABELS[project.review_status]}
+                    tone={REVIEW_STATUS_CHIP[project.review_status]}
+                  />
+                  {project.status && project.status.key !== "normal" ? (
+                    <StatusChip label={project.status.label} tone={project.status.tone} />
+                  ) : null}
+                </div>
               </TableCell>
               <TableCell>{formatDateTime(project.updated_at)}</TableCell>
               <TableCell>

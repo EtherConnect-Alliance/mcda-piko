@@ -26,11 +26,13 @@ export interface AdminProjectListResult {
 
 export async function getAdminProjects({
   status = "",
+  review = "",
   q = "",
   page = 1,
   pageSize = 20,
 }: {
   status?: string;
+  review?: string;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -42,6 +44,7 @@ export async function getAdminProjects({
     .order("updated_at", { ascending: false });
 
   if (status) request = request.eq("status_key", status);
+  if (review) request = request.eq("review_status", review);
   const term = q.replace(/[%_,()'"\\]/g, " ").trim().slice(0, 64);
   if (term) request = request.or(`name.ilike.%${term}%,short_id.ilike.%${term}%`);
 
@@ -158,31 +161,39 @@ export async function getAdminUsers({
 
 export const getAdminCounts = cache(async () => {
   const supabase = await createSupabaseServerClient();
-  const [applications, organizations, claims, blocked, users] = await Promise.all([
-    supabase
-      .from("developer_applications")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
-    supabase
-      .from("organizations")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
-    supabase
-      .from("claim_applications")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
-    supabase
-      .from("projects")
-      .select("id", { count: "exact", head: true })
-      .eq("status_key", "blocked"),
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
-  ]);
+  const [applications, organizations, claims, pendingReviews, blocked, users, awards] =
+    await Promise.all([
+      supabase
+        .from("developer_applications")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      supabase
+        .from("organizations")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      supabase
+        .from("claim_applications")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      supabase
+        .from("projects")
+        .select("id", { count: "exact", head: true })
+        .eq("review_status", "pending"),
+      supabase
+        .from("projects")
+        .select("id", { count: "exact", head: true })
+        .eq("status_key", "blocked"),
+      supabase.from("profiles").select("id", { count: "exact", head: true }),
+      supabase.from("awards").select("id", { count: "exact", head: true }),
+    ]);
 
   return {
     pendingApplications: applications.count ?? 0,
     pendingOrganizations: organizations.count ?? 0,
     pendingClaims: claims.count ?? 0,
+    pendingProjectReviews: pendingReviews.count ?? 0,
     blockedProjects: blocked.count ?? 0,
     users: users.count ?? 0,
+    awards: awards.count ?? 0,
   };
 });

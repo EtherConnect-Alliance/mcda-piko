@@ -3,13 +3,14 @@ import { RiAddLine, RiFilter3Line } from "@remixicon/react";
 
 import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { AdminClaimsPanel } from "@/components/dashboard/admin-claims-panel";
 import { AdminProjectsTable } from "@/components/dashboard/admin-projects-table";
 import { SectionTabs } from "@/components/dashboard/section-tabs";
 import { PaginationNav } from "@/components/ui/pagination-nav";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminProjects } from "@/lib/queries/admin";
 import { getProjectStatuses } from "@/lib/queries/taxonomy";
-import { ADMIN_LIST_PAGE_SIZE } from "@/lib/constants";
+import { ADMIN_LIST_PAGE_SIZE, REVIEW_STATUS_LABELS } from "@/lib/constants";
 import { cx } from "@/utils/cx";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -25,12 +26,40 @@ export default async function AdminProjectsPage({
 }) {
   await requireAdmin();
   const params = await searchParams;
+  const tab = first(params.tab) === "claims" ? "claims" : "list";
+
+  if (tab === "claims") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-title-1-semibold text-text-primary">项目管理</h1>
+          <p className="mt-1 text-body-2-regular text-text-secondary">
+            审核项目状态、项目审查与待认领项目的认领申请。
+          </p>
+        </div>
+        <SectionTabs
+          ariaLabel="项目管理"
+          tabs={[
+            { href: "/dashboard/admin/projects", label: "项目列表", active: false },
+            {
+              href: "/dashboard/admin/projects?tab=claims",
+              label: "认领审核",
+              active: true,
+            },
+          ]}
+        />
+        <AdminClaimsPanel targetType="project" />
+      </div>
+    );
+  }
+
   const q = first(params.q) ?? "";
   const status = first(params.status) ?? "";
+  const review = first(params.review) ?? "";
   const page = Math.max(1, Number.parseInt(first(params.page) ?? "1", 10) || 1);
 
   const [result, statuses] = await Promise.all([
-    getAdminProjects({ q, status, page, pageSize: ADMIN_LIST_PAGE_SIZE }),
+    getAdminProjects({ q, status, review, page, pageSize: ADMIN_LIST_PAGE_SIZE }),
     getProjectStatuses(true),
   ]);
 
@@ -38,9 +67,9 @@ export default async function AdminProjectsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-title-1-semibold text-text-primary">项目审核</h1>
+          <h1 className="text-title-1-semibold text-text-primary">项目管理</h1>
           <p className="mt-1 text-body-2-regular text-text-secondary">
-            查看全部项目（含隐藏、下架、屏蔽），调整状态并记录原因。状态变更会写入审计记录。
+            查看全部项目（含隐藏、下架、屏蔽），调整状态与审查状态并记录原因。
           </p>
         </div>
         <ButtonLink href="/dashboard/admin/projects/new" size="small" leadingIcon={RiAddLine}>
@@ -49,21 +78,28 @@ export default async function AdminProjectsPage({
       </div>
 
       <SectionTabs
-        ariaLabel="管理审核"
+        ariaLabel="项目管理"
         tabs={[
-          { href: "/dashboard/admin/applications", label: "开发者认证", active: false },
-          { href: "/dashboard/admin/organizations", label: "组织入驻", active: false },
-          { href: "/dashboard/admin/projects", label: "项目审核", active: true },
-          { href: "/dashboard/admin/claims", label: "认领审核", active: false },
+          { href: "/dashboard/admin/projects", label: "项目列表", active: true },
+          {
+            href: "/dashboard/admin/projects?tab=claims",
+            label: "认领审核",
+            active: false,
+          },
         ]}
       />
 
       <div className="space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
-        <form action="/dashboard/admin/projects" method="get" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <form
+          action="/dashboard/admin/projects"
+          method="get"
+          className="flex flex-col gap-2 sm:flex-row sm:items-end"
+        >
           <div className="w-full sm:max-w-xs">
             <Input name="q" defaultValue={q} placeholder="搜索名称或短 ID" aria-label="搜索项目" />
           </div>
           {status ? <input type="hidden" name="status" value={status} /> : null}
+          {review ? <input type="hidden" name="review" value={review} /> : null}
           <Button type="submit" size="small">
             搜索
           </Button>
@@ -74,7 +110,7 @@ export default async function AdminProjectsPage({
             href="/dashboard/admin/projects"
             className={cx(
               "rounded-full border px-3 py-1 text-caption-1-medium",
-              !status
+              !status && !review
                 ? "border-accent-500 bg-accent-500 text-text-white"
                 : "border-border-button-default text-text-secondary",
             )}
@@ -84,7 +120,7 @@ export default async function AdminProjectsPage({
           {statuses.map((item) => (
             <Link
               key={item.key}
-              href={`/dashboard/admin/projects?status=${item.key}`}
+              href={`/dashboard/admin/projects?status=${item.key}${review ? `&review=${review}` : ""}`}
               className={cx(
                 "rounded-full border px-3 py-1 text-caption-1-medium",
                 status === item.key
@@ -95,6 +131,36 @@ export default async function AdminProjectsPage({
               {item.label}
             </Link>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-caption-1-semibold text-text-tertiary">审查</span>
+          <Link
+            href={`/dashboard/admin/projects${status ? `?status=${status}` : ""}`}
+            className={cx(
+              "rounded-full border px-3 py-1 text-caption-1-medium",
+              !review
+                ? "border-accent-500 bg-accent-500 text-text-white"
+                : "border-border-button-default text-text-secondary",
+            )}
+          >
+            全部
+          </Link>
+          {(Object.keys(REVIEW_STATUS_LABELS) as (keyof typeof REVIEW_STATUS_LABELS)[]).map(
+            (key) => (
+              <Link
+                key={key}
+                href={`/dashboard/admin/projects?review=${key}${status ? `&status=${status}` : ""}`}
+                className={cx(
+                  "rounded-full border px-3 py-1 text-caption-1-medium",
+                  review === key
+                    ? "border-accent-500 bg-accent-500 text-text-white"
+                    : "border-border-button-default text-text-secondary",
+                )}
+              >
+                {REVIEW_STATUS_LABELS[key]}
+              </Link>
+            ),
+          )}
         </div>
       </div>
 
